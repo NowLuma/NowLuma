@@ -41,6 +41,7 @@ import { Hono, type Context } from 'hono';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { switchDockerWindow } from '../docker-qq-instances';
 import {
     clearDesktopSessionCookie,
     createDesktopGateway,
@@ -446,7 +447,7 @@ export async function initWebUI(
     const launchQq = desktopEnabled ? listener.launchQq : undefined;
     const desktop = createDesktopGateway(app, {
         enabled: desktopEnabled,
-        showWindowSwitch: launchQq !== undefined,
+        switchWindow: launchQq ? switchDockerWindow : undefined,
         sessionAllowed: (token) => {
             const session = sessionTokens.get(token);
             return !!session && !session.mustChangePassword && !consentGatePending;

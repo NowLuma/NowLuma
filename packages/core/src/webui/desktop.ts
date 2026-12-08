@@ -51,7 +51,7 @@ export function desktopOriginAllowed(
 
 export interface DesktopOptions {
     enabled: boolean;
-    showWindowSwitch?: boolean;
+    switchWindow?: () => Promise<void>;
     sessionAllowed: (token: string) => boolean;
     passwordFile?: string;
     staticRoot?: string;
@@ -62,6 +62,9 @@ export interface DesktopOptions {
 export function createDesktopGateway(app: Hono, config: DesktopOptions) {
     const root = config.staticRoot ?? '/usr/share/novnc';
     const passwordFile = config.passwordFile ?? path.join(process.env.HOME ?? '', '.vnc/password');
+    const { switchWindow } = config;
+    const html = desktopHtml(switchWindow !== undefined);
+    let switching: Promise<void> | undefined;
     const wss = new WebSocketServer({
         noServer: true,
         maxPayload: 1024 * 1024,
@@ -100,8 +103,27 @@ export function createDesktopGateway(app: Hono, config: DesktopOptions) {
             'Content-Security-Policy',
             "default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'",
         );
-        return c.html(desktopHtml(config.showWindowSwitch === true));
+        return c.html(html);
     });
+
+    if (switchWindow) {
+        app.post('/desktop/switch-window', async (c) => {
+            if (!desktopOriginAllowed(c.req.header('origin'), c.req.header('host'))) {
+                return c.text('Forbidden', 403);
+            }
+
+            try {
+                await (switching ??= switchWindow().finally(() => {
+                    switching = undefined;
+                }));
+                return c.body(null, 204);
+            } catch (error) {
+                log.warn('Could not switch desktop window: %s', String(error));
+                return c.text('Could not switch desktop window', 500);
+            }
+        });
+    }
+
     app.get('/desktop/client.js', (c) =>
         c.body(DESKTOP_CLIENT, 200, { 'Content-Type': 'text/javascript; charset=utf-8' }),
     );

@@ -109,6 +109,36 @@ describe('authenticated desktop gateway', () => {
         expect((await app.request('/clear')).headers.get('set-cookie')).toContain('Max-Age=0');
     });
 
+    it('switches a window only for an active console session with a matching browser origin', async () => {
+        const app = new Hono();
+        let switches = 0;
+        const gateway = createDesktopGateway(app, {
+            enabled: true,
+            sessionAllowed: (value) => value === token,
+            switchWindow: async () => {
+                switches++;
+            },
+        });
+        const requestSwitch = (headers: Record<string, string>) =>
+            app.request('/desktop/switch-window', {
+                method: 'POST',
+                headers: { host: 'localhost', ...headers },
+            });
+
+        try {
+            expect((await requestSwitch({ origin: 'http://localhost' })).status).toBe(401);
+            expect((await requestSwitch({ cookie })).status).toBe(403);
+            expect(
+                (await requestSwitch({ cookie, origin: 'https://elsewhere.example' })).status,
+            ).toBe(403);
+            expect(switches).toBe(0);
+            expect((await requestSwitch({ cookie, origin: 'http://localhost' })).status).toBe(204);
+            expect(switches).toBe(1);
+        } finally {
+            gateway.stop();
+        }
+    });
+
     it('authenticates the private VNC server, forwards binary data and closes when the console session is revoked', async () => {
         const temporary = mkdtempSync(path.join(os.tmpdir(), 'nowluma-desktop-live-'));
         const passwordFile = path.join(temporary, 'password');

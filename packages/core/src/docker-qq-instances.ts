@@ -1,13 +1,34 @@
 import { createLogger } from '@nowluma/common/logger';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { promisify } from 'node:util';
 
 const log = createLogger('QQDesktop');
 const EXTRA_SLOTS = [2, 3, 4] as const;
 type Slot = (typeof EXTRA_SLOTS)[number];
+const run = promisify(execFile);
+
+/** Cycle the windows on the managed container display in client-list order. */
+export async function switchDockerWindow(): Promise<void> {
+    const { stdout } = await run(
+        'xprop',
+        ['-root', '-notype', '_NET_CLIENT_LIST', '_NET_ACTIVE_WINDOW'],
+        { timeout: 3000 },
+    );
+    const [clients, focused] = stdout.split('\n');
+    const windows = clients?.match(/0x[0-9a-f]+/gi);
+
+    if (!windows?.length) {
+        return;
+    }
+
+    const active = focused?.match(/0x[0-9a-f]+/i)?.[0];
+    const next = windows[(windows.indexOf(active ?? '') + 1) % windows.length]!;
+    await run('xdotool', ['windowactivate', '--sync', next], { timeout: 3000 });
+}
 
 /** Extra clients share the container desktop, but each owns its persisted HOME. */
 export function createDockerQqInstances(primaryHome: string) {
