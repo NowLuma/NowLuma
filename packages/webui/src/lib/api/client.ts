@@ -133,6 +133,19 @@ class HttpApiClient implements ApiClient {
                 this.getJson<{ list: HookProcessInfo[] }>('/api/processes', signal).then(
                     (d) => d.list ?? [],
                 ),
+            launch: async (signal) => {
+                const result = await this.postJson<{ pid: number }>(
+                    '/api/processes/launch',
+                    undefined,
+                    signal,
+                );
+
+                if (!Number.isSafeInteger(result.pid) || result.pid <= 0) {
+                    throw new ApiError(502, '服务端未返回 QQ 进程号', 'INVALID_RESPONSE');
+                }
+
+                return result;
+            },
             load: (pid, signal) =>
                 this.postJson<ProcessActionResult>(`/api/processes/${pid}/load`, undefined, signal),
             unload: (pid, signal) =>

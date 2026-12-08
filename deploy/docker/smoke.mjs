@@ -9,6 +9,15 @@ const name = `nowluma-smoke-${process.pid}`;
 const volumes = ['config', 'data', 'logs', 'home'].map((part) => `${name}-${part}`);
 const password = `Aa!${randomBytes(24).toString('base64url')}`;
 const base = 'http://127.0.0.1:19099';
+const primaryHome = '/home/nowluma';
+const extraProfiles = '/home/nowluma/qq-instances';
+const extraHome = `${extraProfiles}/2`;
+const markers = [
+  `${primaryHome}/.config/QQ/ci-marker`,
+  `${primaryHome}/.local/share/ci-marker`,
+  `${extraHome}/.config/QQ/ci-marker`,
+  `${extraHome}/.local/share/ci-marker`,
+];
 let token;
 let desktopCookie = '';
 function docker(...args) {
@@ -84,6 +93,284 @@ async function login() {
   assert.equal(typeof result.token, 'string');
   token = result.token;
 }
+async function launchQq({ authenticated = true } = {}) {
+  const response = await fetch(`${base}/api/processes/launch`, {
+    method: 'POST',
+    headers: authenticated ? { 'X-Nowluma-Token': token } : {},
+    signal: AbortSignal.timeout(30_000),
+  });
+  return { status: response.status, body: await response.json() };
+}
+async function processes() {
+  const { list } = await api('/api/processes');
+  assert.ok(Array.isArray(list), 'process list must be an array');
+  return list;
+}
+/** Read a process's own environment; the profile HOME and XDG paths live there. */
+function readEnvironment(pid) {
+  const selected = docker(
+    'exec',
+    '--user',
+    '1000:1000',
+    name,
+    'sh',
+    '-c',
+    String.raw`tr '\000' '\n' < "/proc/$1/environ" | grep -E '^(HOME|XDG_CONFIG_HOME|DISPLAY|DBUS_SESSION_BUS_ADDRESS)='`,
+    'sh',
+    String(pid),
+  );
+  return Object.fromEntries(
+    selected.split('\n').map((entry) => {
+      const separator = entry.indexOf('=');
+      return [entry.slice(0, separator), entry.slice(separator + 1)];
+    }),
+  );
+}
+async function waitForProfiles(description, accept, attempts = 90) {
+  let profiles = [];
+  let lastError = '';
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      profiles = (await processes()).map((process) => ({
+        pid: process.pid,
+        environment: readEnvironment(process.pid),
+      }));
+      if (accept(profiles)) return profiles;
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+    }
+    await delay(1000);
+  }
+  const observed = profiles
+    .map(({ pid, environment }) => `${pid}@${environment.HOME ?? 'unknown'}`)
+    .join(', ');
+  throw new Error(
+    `${description}: ${observed || 'no processes'}${lastError ? ` (${lastError})` : ''}`,
+  );
+}
+// EWMH keeps managed top-level clients in _NET_CLIENT_LIST; _NET_WM_PID on each
+// client window names the QQ browser process that owns it.
+const x11WindowScript = String.raw`
+const { execFileSync } = require('node:child_process');
+const output = (command, args) => execFileSync(command, args, { encoding: 'utf8' });
+let clientList = '';
+try {
+  clientList = output('xprop', ['-root', '-notype', '_NET_CLIENT_LIST']);
+} catch {}
+const windows = [];
+for (const [id] of clientList.matchAll(/0x[0-9a-f]+/gi)) {
+  let pid = null;
+  let mapped = false;
+  try {
+    const property = output('xprop', ['-id', id, '-notype', '_NET_WM_PID']);
+    const match = property.match(/=\s*(\d+)/);
+    if (match) pid = Number(match[1]);
+  } catch {}
+  try {
+    mapped = /Map State:\s*IsViewable/.test(output('xwininfo', ['-id', id]));
+  } catch {}
+  windows.push({ id, pid, mapped });
+}
+process.stdout.write(JSON.stringify(windows));
+`;
+function inspectWindows() {
+  return JSON.parse(docker('exec', '--user', '1000:1000', name, 'node', '-e', x11WindowScript));
+}
+async function waitForProcessExit(pid, attempts = 60) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const state = docker(
+      'exec',
+      '--user',
+      '1000:1000',
+      name,
+      'sh',
+      '-c',
+      `if [ -e /proc/${pid} ]; then echo present; else echo absent; fi`,
+    );
+    if (state === 'absent') return;
+    await delay(500);
+  }
+  throw new Error(`the extra QQ pid ${pid} is still present`);
+}
+async function waitForMappedWindows(pids, attempts = 90) {
+  let windows = [];
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    windows = inspectWindows();
+    if (
+      pids.every((pid) => windows.some((window) => window.pid === pid && window.mapped === true))
+    ) {
+      return windows;
+    }
+    await delay(1000);
+  }
+  const observed = windows
+    .map(({ id, pid, mapped }) => `${id}:${pid ?? 'no-pid'}:${mapped ? 'mapped' : 'unmapped'}`)
+    .join(', ');
+  throw new Error(`missing mapped X11 windows for ${pids.join(', ')}: ${observed || 'none'}`);
+}
+function assertProfile(profile, home) {
+  assert.equal(profile.environment.HOME, home, `HOME of QQ pid ${profile.pid}`);
+  assert.equal(
+    profile.environment.XDG_CONFIG_HOME,
+    `${home}/.config`,
+    `XDG_CONFIG_HOME of QQ pid ${profile.pid}`,
+  );
+  assert.equal(profile.environment.DISPLAY, ':99', `DISPLAY of QQ pid ${profile.pid}`);
+}
+async function waitForPair(primaryPid, extraPid) {
+  const profiles = await waitForProfiles(
+    'the primary and extra QQ did not appear together',
+    (candidates) =>
+      candidates.length === 2 &&
+      candidates.some((profile) => profile.pid === primaryPid) &&
+      candidates.some((profile) => profile.pid === extraPid),
+  );
+  const primary = profiles.find((profile) => profile.pid === primaryPid);
+  const extra = profiles.find((profile) => profile.pid === extraPid);
+  assertProfile(primary, primaryHome);
+  assertProfile(extra, extraHome);
+  assert.notEqual(primary.environment.HOME, extra.environment.HOME);
+  assert.ok(primary.environment.DBUS_SESSION_BUS_ADDRESS);
+  assert.equal(
+    primary.environment.DBUS_SESSION_BUS_ADDRESS,
+    extra.environment.DBUS_SESSION_BUS_ADDRESS,
+    'the extra QQ must share the primary session bus',
+  );
+  await waitForMappedWindows([primaryPid, extraPid]);
+  return { primary, extra };
+}
+function checkMarkers() {
+  for (const marker of markers) {
+    assert.equal(docker('exec', name, 'cat', marker), 'saved', `persisted ${marker}`);
+  }
+}
+function writeMarkers() {
+  docker(
+    'exec',
+    '--user',
+    '1000:1000',
+    name,
+    'sh',
+    '-c',
+    [
+      `mkdir -p ${primaryHome}/.local/share ${extraHome}/.local/share`,
+      `printf saved > ${markers[0]}`,
+      `printf saved > ${markers[1]}`,
+      `printf saved > ${markers[2]}`,
+      `printf saved > ${markers[3]}`,
+    ].join('; '),
+  );
+  checkMarkers();
+}
+function checkFreshProfile(list) {
+  assert.equal(list.length, 1, 'a fresh volume must start only the primary QQ');
+  const [primary] = list;
+  const environment = readEnvironment(primary.pid);
+  assert.equal(environment.HOME, primaryHome);
+  assert.equal(environment.XDG_CONFIG_HOME, `${primaryHome}/.config`);
+  assert.equal(environment.DISPLAY, ':99');
+  const extra = docker(
+    'exec',
+    '--user',
+    '1000:1000',
+    name,
+    'sh',
+    '-c',
+    'for slot in 2 3 4; do if [ -d "/home/nowluma/qq-instances/$slot" ]; then echo "$slot"; fi; done',
+  );
+  assert.equal(extra, '', 'a fresh volume must not contain extra QQ profiles');
+}
+async function waitForRestoredProfiles() {
+  const profiles = await waitForProfiles(
+    'the primary and reopened extra QQ did not appear after restart',
+    (candidates) =>
+      candidates.length === 2 &&
+      candidates.some((profile) => profile.environment.HOME === primaryHome) &&
+      candidates.some((profile) => profile.environment.HOME === extraHome),
+  );
+  const primary = profiles.find((profile) => profile.environment.HOME === primaryHome);
+  const extra = profiles.find((profile) => profile.environment.HOME === extraHome);
+  assertProfile(primary, primaryHome);
+  assertProfile(extra, extraHome);
+  assert.notEqual(primary.pid, extra.pid);
+  await waitForMappedWindows([primary.pid, extra.pid]);
+}
+async function exitExtraAndRelaunch(primaryPid, extraPid) {
+  // This disposable container never signs in. Signal only the candidate extra
+  // process; the primary QQ and the WebUI must stay untouched.
+  docker('exec', '--user', '1000:1000', name, 'kill', '-TERM', String(extraPid));
+  await waitForProfiles(
+    'the extra QQ did not exit',
+    (candidates) =>
+      candidates.length === 1 &&
+      candidates[0].pid === primaryPid &&
+      candidates[0].environment.HOME === primaryHome,
+    60,
+  );
+  await waitForProcessExit(extraPid);
+  assert.equal(
+    docker('inspect', '--format', '{{.State.Running}}', name),
+    'true',
+    'the container must keep running without the extra QQ',
+  );
+  assert.equal((await api('/api/system')).deployment.canLaunchQq, true);
+  await waitForMappedWindows([primaryPid]);
+  checkMarkers();
+
+  const relaunched = await launchQq();
+  assert.equal(relaunched.status, 202);
+  assert.equal(typeof relaunched.body.pid, 'number');
+  assert.notEqual(relaunched.body.pid, extraPid, 'a second launch must spawn a new QQ');
+  await waitForPair(primaryPid, relaunched.body.pid);
+  checkMarkers();
+  return relaunched.body.pid;
+}
+async function checkLaunchLimit() {
+  await waitForProfiles(
+    'the two persisted QQ profiles were not running before the limit check',
+    (candidates) =>
+      candidates.length === 2 &&
+      candidates.some((profile) => profile.environment.HOME === primaryHome) &&
+      candidates.some((profile) => profile.environment.HOME === extraHome),
+  );
+  for (const slot of [3, 4]) {
+    const response = await launchQq();
+    assert.equal(response.status, 202, `HTTP ${response.status} launching slot ${slot}`);
+    assert.equal(typeof response.body.pid, 'number');
+    const pid = response.body.pid;
+    const profiles = await waitForProfiles(
+      `the extra QQ in slot ${slot} did not appear`,
+      (candidates) =>
+        candidates.length === slot &&
+        candidates.some((profile) => profile.pid === pid) &&
+        candidates.some((profile) => profile.environment.HOME === `${extraProfiles}/${slot}`),
+    );
+    assertProfile(
+      profiles.find((profile) => profile.pid === pid),
+      `${extraProfiles}/${slot}`,
+    );
+  }
+
+  const profiles = await waitForProfiles(
+    'four total QQ profiles did not stay running',
+    (candidates) => candidates.length === 4,
+  );
+  assert.deepEqual(
+    profiles.map((profile) => profile.environment.HOME).sort(),
+    [primaryHome, extraHome, `${extraProfiles}/3`, `${extraProfiles}/4`].sort(),
+  );
+  for (const profile of profiles) {
+    assert.equal(profile.environment.DISPLAY, ':99');
+  }
+  await waitForMappedWindows(profiles.map(({ pid }) => pid));
+
+  const rejected = await launchQq();
+  assert.equal(rejected.status, 409);
+  assert.equal(rejected.body.code, 'QQ_INSTANCE_LIMIT');
+  assert.equal(typeof rejected.body.message, 'string');
+  assert.ok(rejected.body.message.length > 0, 'the limit response must explain the refusal');
+  assert.equal('pid' in rejected.body, false, 'a refused launch must not report a PID');
+}
 async function checkAuthenticatedDesktop() {
   assert.equal((await fetch(`${base}/desktop/`)).status, 401);
   assert.equal((await fetch(`${base}/desktop/?token=${token}`)).status, 401);
@@ -144,7 +431,7 @@ async function checkAuthenticatedDesktop() {
     ws.close();
   }
 }
-async function checkDesktopAndKernelGate() {
+async function checkDesktopAndKernelGate({ fresh = false } = {}) {
   const system = await api('/api/system');
   assert.equal(system.hostname, 'nowluma');
   assert.equal(system.deployment.home, '/home/nowluma');
@@ -153,6 +440,7 @@ async function checkDesktopAndKernelGate() {
   assert.equal(system.deployment.writable.qq, true);
   assert.equal(system.deployment.vncPort, 0);
   assert.equal(system.deployment.vncUrl, '/desktop/');
+  assert.equal(system.deployment.canLaunchQq, true);
   docker('exec', '--user', '1000:1000', name, 'node', '/usr/local/lib/nowluma-healthcheck.cjs');
   const cjkFont = docker(
     'exec',
@@ -181,8 +469,9 @@ async function checkDesktopAndKernelGate() {
     const { list } = await api('/api/processes');
     assert.ok(Array.isArray(list));
     if (list.length > 0) {
+      if (fresh) checkFreshProfile(list);
       for (const process of list) await checkUnselectedKernel(api, process);
-      return;
+      return list;
     }
     await delay(1000);
   }
@@ -193,36 +482,45 @@ try {
   start();
   await waitHealthy();
   await login();
-  await checkDesktopAndKernelGate();
+  const initialProfiles = await checkDesktopAndKernelGate({ fresh: true });
+  const primaryPid = initialProfiles[0].pid;
   await api('/api/system/settings', { vncPort: 6123 });
-  docker(
-    'exec',
-    name,
-    'sh',
-    '-c',
-    'mkdir -p /home/nowluma/.local/share; printf saved > /home/nowluma/.config/QQ/ci-marker; printf saved > /home/nowluma/.local/share/ci-marker',
-  );
-  const machineIdHash = docker('exec', name, 'sha256sum', '/home/nowluma/.machine-id');
+
+  const unauthenticated = await launchQq({ authenticated: false });
+  assert.equal(unauthenticated.status, 401, 'launching QQ must require an admin session');
+  const launched = await launchQq();
+  assert.equal(launched.status, 202);
+  assert.equal(typeof launched.body.pid, 'number');
+  assert.ok(Number.isInteger(launched.body.pid) && launched.body.pid > 0);
+  const extraPid = launched.body.pid;
+  assert.notEqual(extraPid, primaryPid);
+  await waitForPair(primaryPid, extraPid);
+  writeMarkers();
+  const machineIdHash = docker('exec', name, 'sha256sum', `${primaryHome}/.machine-id`);
+  await exitExtraAndRelaunch(primaryPid, extraPid);
+
   stop();
   docker('start', name);
   await waitHealthy();
   await login();
   await checkDesktopAndKernelGate();
+  await waitForRestoredProfiles();
+  checkMarkers();
+  assert.equal(docker('exec', name, 'sha256sum', `${primaryHome}/.machine-id`), machineIdHash);
   stop();
   docker('rm', name);
   start();
   await waitHealthy();
   await login();
   await checkDesktopAndKernelGate();
-  assert.equal(docker('exec', name, 'cat', '/home/nowluma/.config/QQ/ci-marker'), 'saved');
-  assert.equal(docker('exec', name, 'cat', '/home/nowluma/.local/share/ci-marker'), 'saved');
-  assert.equal(docker('exec', name, 'sha256sum', '/home/nowluma/.machine-id'), machineIdHash);
+  await waitForRestoredProfiles();
+  checkMarkers();
+  assert.equal(docker('exec', name, 'sha256sum', `${primaryHome}/.machine-id`), machineIdHash);
   assert.equal((await api('/api/system/settings')).settings.vncPort, 6123);
+  await checkLaunchLimit();
+  stop();
   console.log(
-    'PASS: image startup, native QQ discovery, account kernel gate, authenticated same-origin desktop, graceful stop, config, complete HOME and machine ID across restart/recreation.',
-  );
-  console.log(
-    'NOT_RUN: QQ hook attachment, actual QQ account login and server-side session retention; this fresh HOME has no account or accepted kernel choice.',
+    'PASS: image startup, single fresh profile, admin-only QQ launch with mapped X11 windows, per-profile HOME/XDG persistence, extra exit/reopen, instance limit, graceful stop, account kernel gate, authenticated same-origin desktop, config, complete HOME and machine ID across restart/recreation.',
   );
 } catch (error) {
   console.error(error.message);

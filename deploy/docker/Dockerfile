@@ -69,6 +69,7 @@ ENV HOME=/home/nowluma \
     NOWLUMA_VNC_PORT=0 \
     NOWLUMA_VNC_URL=/desktop/ \
     NOWLUMA_DESKTOP_PROXY=1 \
+    NOWLUMA_DOCKER_QQ_LAUNCH=1 \
     NOWLUMA_HOOK_AUTOLOAD=1
 EXPOSE 5099 3000 3001
 HEALTHCHECK --interval=30s --timeout=6s --start-period=90s --retries=3 \

@@ -545,6 +545,18 @@
             ]
         },
         {
+            "id": "process-launch-qq",
+            "group": "QQ 会话",
+            "labels": [
+                "新开 QQ"
+            ],
+            "status": "implemented",
+            "pages": [
+                "qq-connection.md",
+                "install-docker.md"
+            ]
+        },
+        {
             "id": "process-empty-and-errors",
             "group": "QQ 会话",
             "labels": [

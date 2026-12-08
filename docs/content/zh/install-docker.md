@@ -115,19 +115,27 @@ Compose 项目名固定为 `nowluma`，卷名不随源码目录变化：
 | `nowluma_logs`    | `/app/logs`     | 运行日志                                       |
 | `nowluma_qq-home` | `/home/nowluma` | QQ 完整用户环境、自动登录设置、凭据与机器 ID   |
 
-QQ 与程序固定以 UID/GID 1000 运行，共用 HOME 和 XDG 环境。机器 ID 在 HOME 中生成并在容器重建后复用；XDG 运行目录是临时 `/tmp/nowluma-runtime`，不要持久化陈旧的进程锁或套接字。
+程序和所有 QQ 客户端固定以 UID/GID 1000 运行。首个 QQ 继续使用 `/home/nowluma`；新增窗口的数据各自保存在 `nowluma_qq-home` 卷内。容器重建后复用机器 ID，XDG 运行目录仍是临时的 `/tmp/nowluma-runtime`。
 
 普通 `stop`、`restart`、重新创建容器都应复用这些卷。`docker compose down -v` 会删除数据，只有明确要清空一切时才使用。
 
 ## 桌面与认证
 
 - 桌面通过同源 `/desktop/` 访问，只发布控制台一个管理端口，不再单独发布 6080。
-- QQ、Xvfb、openbox 与 x11vnc 运行在同一个容器、同一个完整 HOME 中，不是每个账号一台 VM；多账号共用这个桌面环境。
+- 所有 QQ 窗口共用容器的虚拟桌面，各自保留登录和配置。
 - 浏览器使用 HttpOnly、SameSite=Strict 的路径限定会话 Cookie；控制台令牌或 VNC 密码不进入 URL。
 - 后台 VNC 只监听回环 5900，并保留独立认证；网关在服务器侧完成会话校验。
 - 退出、改密或会话过期后，桌面操作不再可用；WebSocket 还校验 Origin。
 
 反向代理要保留 `/desktop/` 路径、真实 Host、WebSocket 升级头和足够的读超时。示例见[访问方式与网络](access-network.md)。
+
+## 多开 QQ
+
+1. 在控制台打开「QQ 会话」，点「新开 QQ」。
+2. 点「打开 QQ 桌面」，在新窗口扫码登录另一个账号。
+3. 回到「QQ 会话」，按 QQ 号选中进程并接入。
+
+一个容器可打开最多四个 QQ。「新开 QQ」会优先打开已退出的窗口；重启会重新打开已有窗口，沿用各自的数据。切换窗口时，可在桌面空白处按鼠标中键打开窗口列表。连接机器人时，见[多账号连接](qq-connection.md#多账号连接)。
 
 ## 升级与卸载
 

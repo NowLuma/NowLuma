@@ -115,19 +115,27 @@ The Compose project is fixed as `nowluma`, so volume names do not depend on the 
 | `nowluma_logs`    | `/app/logs`     | Runtime logs                                                      |
 | `nowluma_qq-home` | `/home/nowluma` | Complete QQ environment, auto-login, credentials, machine ID      |
 
-QQ and the app run as UID/GID 1000 with the same HOME and XDG environment. The machine ID is created in HOME and reused after container recreation; XDG runtime is temporary `/tmp/nowluma-runtime`, so stale locks/sockets are not persisted.
+The app and all QQ clients run as UID/GID 1000. The first client keeps `/home/nowluma`; each additional client stores its own profile in the `nowluma_qq-home` volume. Container recreation reuses the machine ID, while `/tmp/nowluma-runtime` remains temporary.
 
 Normal `stop`, `restart` and recreation reuse these volumes. `docker compose down -v` deletes data; use it only when you intend to erase everything.
 
 ## Desktop and authentication
 
 - The desktop is served at same-origin `/desktop/`; only the console port is published, not the old 6080.
-- QQ, Xvfb, openbox and x11vnc run in one container with one complete HOME, not a VM per account; multiple accounts share this desktop environment.
+- QQ windows share the container desktop, each with its own sign-in and settings.
 - HttpOnly, SameSite=Strict, path-scoped cookies; console tokens and VNC passwords never enter URLs.
 - The VNC backend listens only on loopback 5900 and keeps independent authentication; the gateway checks the session server-side.
 - After logout, password change or expiry, desktop operations stop; WebSocket also checks Origin.
 
 A reverse proxy must preserve `/desktop/`, the real Host, WebSocket upgrade headers and a sufficient read timeout. See [Access and network](access-network.md).
+
+## Run multiple QQ accounts
+
+1. On the console's **QQ sessions** page, click **Open another QQ**.
+2. Click **Open QQ desktop** and scan the code in the new window.
+3. Return to **QQ sessions**, select the process by QQ number, and attach it.
+
+A container can run up to four QQ clients. **Open another QQ** reopens a closed client first; restarting the container reopens existing clients with their saved profiles. Middle-click an empty area of the desktop to pick a window. See [Bot connections for multiple accounts](qq-connection.md#bot-connections-for-multiple-accounts) to set up each account.
 
 ## Upgrade and removal
 

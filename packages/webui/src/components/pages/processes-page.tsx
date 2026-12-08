@@ -6,6 +6,7 @@ import { AlertCircle, Cpu, Info, Loader2, PlugZap, RefreshCw, Unplug } from 'luc
 import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/interior/segmented-control';
 import { DesktopButton } from '@/components/desktop-button';
+import { LaunchQqButton } from '@/components/launch-qq-button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { SkeletonSwap } from '@/components/interior/skeleton-swap';
@@ -75,7 +76,7 @@ function detectedIdentity(proc: HookProcessInfo): { uin: string; nickname: strin
 export function ProcessesPage() {
     const t = useT();
     const { locale } = useLocale();
-    const { processList, processOps, refreshProcesses, resources } = useAppState();
+    const { processList, processOps, refreshProcesses, resources, systemInfo } = useAppState();
     const { statusOf, banner: processActionStatus, load, unload, refresh } = processOps;
     const { pages, setPages } = useLayout();
     const [selectedPid, setSelectedPid] = useState<number | null>(() =>
@@ -124,6 +125,9 @@ export function ProcessesPage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <DesktopButton />
+                        {systemInfo?.deployment?.canLaunchQq === true && (
+                            <LaunchQqButton refresh={refreshProcesses} />
+                        )}
                         <Button
                             variant="glass"
                             size="sm"

@@ -89,7 +89,7 @@ Compose 项目名固定为 `nowluma`，卷名不随源码目录名变化：
 | `nowluma_logs` | `/app/logs` | 运行日志 |
 | `nowluma_qq-home` | `/home/nowluma` | QQ 完整用户环境、自动登录设置、凭据、用户存储和机器 ID |
 
-QQ 和程序固定运行于 UID/GID **1000**，使用相同 HOME 和 XDG 环境；不是使用安装脚本调用者的 UID。
+程序和 QQ 固定以 UID/GID **1000** 运行。首个 QQ 和程序共用 `/home/nowluma`；额外 QQ 分别使用 `qq-instances/2` 到 `qq-instances/4`，同样保存在 `nowluma_qq-home` 卷内。
 `XDG_CONFIG_HOME=/home/nowluma/.config`，QQ 的配置目录是其中的 `QQ`。
 整个 HOME 会保存，包括 `.local/share` 等目录，而不仅是 `login.db`。
 机器 ID 在 HOME 中首次生成，容器重建后继续复用；主机名固定为 `nowluma`。
@@ -114,7 +114,7 @@ XDG 运行目录是临时的 `/tmp/nowluma-runtime`，不要持久化陈旧进�
 
 Docker 的桌面通过控制台同源路径 `/desktop/` 访问，只有一个管理端口 5099，不再单独发布 6080。
 
-QQ、Xvfb、openbox 与 x11vnc 运行在同一个容器、同一个完整 HOME 中，不是每个账号一台 VM；多账号共用这个桌面环境。
+打开「QQ 会话 → 新开 QQ」，再点「打开 QQ 桌面」在新窗口扫码。所有窗口共用一个容器桌面，重启时会重新打开已有窗口。
 
 - 浏览器使用 HttpOnly、SameSite=Strict 的路径限定会话 Cookie；不把控制台令牌或 VNC 密码放进 URL。
 - 桌面 HTTP、脚本和 WebSocket 都检查有效控制台会话；说明阅读确认与首次改密不能绕过。

@@ -16,6 +16,7 @@ import {
 } from '@nowluma/onebot/message-store-migration-worker';
 import { workerData } from 'node:worker_threads';
 import path from 'node:path';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { KernelPolicyStore } from './kernel-policy';
 import { BridgeManager } from './bridge/manager';
@@ -24,6 +25,7 @@ import { createStateWiring } from './webui/state-wiring';
 import { initWebUI } from './webui/server';
 import { bindSystemFaceCatalog } from './sys-face-catalog';
 import { logRuntimeIntegrity } from './runtime-integrity-log';
+import { createDockerQqInstances } from './docker-qq-instances';
 import { RESTART_EXIT_CODE, runApplication } from './update/startup';
 
 const log = createLogger('App');
@@ -59,6 +61,12 @@ async function main() {
     });
     log.info('Nowluma starting');
     logRuntimeIntegrity(await getRuntimeIntegrity());
+
+    const qqInstances =
+        process.platform === 'linux' && process.env.NOWLUMA_DOCKER_QQ_LAUNCH === '1'
+            ? createDockerQqInstances(homedir())
+            : undefined;
+    await qqInstances?.restore();
 
     // One-shot: lift a legacy per-UIN musicSignUrl into the global store before
     // any session (and thus any per-UIN config rewrite) can drop it.
@@ -123,6 +131,7 @@ async function main() {
                     stateBus: stateWiring.bus,
                     updateRoot,
                     kernelPolicy,
+                    launchQq: qqInstances?.launch,
                     restart: () => {
                         void shutdown('update', RESTART_EXIT_CODE);
                     },
@@ -210,6 +219,10 @@ async function main() {
                 'bridge shutdown failed: %s',
                 error instanceof Error ? (error.stack ?? error.message) : String(error),
             );
+        }
+
+        if (qqInstances) {
+            await qqInstances.stop();
         }
 
         await closeLogger();

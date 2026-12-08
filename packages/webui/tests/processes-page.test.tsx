@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProcessesPage } from '../src/components/pages/processes-page';
 import { LocaleProvider, type Language } from '../src/i18n';
+import { ActionFeedbackProvider } from '../src/contexts/ActionFeedbackContext';
+import { ApiProvider, createApiClient } from '../src/lib/api';
 import type { HookProcessInfo } from '../src/types';
 
 const state = vi.hoisted(() => ({
@@ -11,11 +13,13 @@ const state = vi.hoisted(() => ({
     banner: null as string | null,
     operation: null as 'load' | 'unload' | 'refresh' | null,
     canCancelAttach: undefined as boolean | undefined,
+    canLaunchQq: false,
 }));
 
 vi.mock('@/contexts/AppStateContext', () => ({
     useAppState: () => ({
         processList: state.processList,
+        systemInfo: { deployment: { desktopAvailable: true, canLaunchQq: state.canLaunchQq } },
         processOps: {
             statusOf: () => state.operation,
             banner: state.banner,
@@ -46,6 +50,7 @@ beforeEach(() =>
         operation: null,
         banner: null,
         canCancelAttach: undefined,
+        canLaunchQq: false,
     }),
 );
 
@@ -72,6 +77,27 @@ function renderProcess(overrides: Partial<HookProcessInfo>, language: Language =
         </LocaleProvider>,
     );
 }
+
+it.each([
+    ['zh', '新开 QQ'],
+    ['en', 'Open another QQ'],
+] as const)('offers another QQ window only on capable deployments (%s)', (language, label) => {
+    const api = createApiClient({ tokenStore: { load: () => null, save: () => undefined } });
+    const render = () =>
+        renderToStaticMarkup(
+            <LocaleProvider fixed={language}>
+                <ApiProvider client={api}>
+                    <ActionFeedbackProvider>
+                        <ProcessesPage />
+                    </ActionFeedbackProvider>
+                </ApiProvider>
+            </LocaleProvider>,
+        );
+
+    expect(render()).not.toContain(label);
+    state.canLaunchQq = true;
+    expect(render()).toContain(label);
+});
 
 describe('process account labels', () => {
     it.each(['zh', 'en'] as const)(

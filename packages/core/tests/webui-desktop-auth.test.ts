@@ -67,20 +67,29 @@ function desktopCookie(response: Response) {
 describe('desktop uses the actual WebUI authorization gates', () => {
     it('does not bypass required agreements and rejects a logged-out cookie', async () => {
         vi.stubEnv('NOWLUMA_WEBUI_BOOTSTRAP_PASSWORD', 'Initial!Password123');
-        server = await initWebUI(5099, {} as OneBotManager);
+        const launchQq = vi.fn(async () => 4321);
+        server = await initWebUI(5099, {} as OneBotManager, undefined, undefined, { launchQq });
         const login = await call('/api/login', '', { password: 'Initial!Password123' });
         const { token } = (await login.json()) as { token: string };
         const cookie = desktopCookie(login);
         expect((await call('/desktop/', '', undefined, cookie)).status).toBe(401);
         expect((await call('/api/desktop/session', token, {})).status).toBe(403);
+        expect((await call('/api/processes/launch', token, {})).status).toBe(403);
         const { version } = (await (await call('/api/agreements', token)).json()) as {
             version: string;
         };
         expect((await call('/api/agreements/record-consent', token, { version })).status).toBe(200);
         expect((await call('/desktop/', '', undefined, cookie)).status).toBe(200);
         expect((await call('/api/desktop/session', '', {}, cookie)).status).toBe(401);
+        expect((await call('/api/processes/launch', '', {}, cookie)).status).toBe(401);
+        expect(launchQq).not.toHaveBeenCalled();
+        const launch = await call('/api/processes/launch', token, {});
+        expect(launch.status).toBe(202);
+        expect(await launch.json()).toEqual({ pid: 4321 });
         await call('/api/logout', token, {});
         expect((await call('/desktop/', '', undefined, cookie)).status).toBe(401);
+        expect((await call('/api/processes/launch', token, {})).status).toBe(401);
+        expect(launchQq).toHaveBeenCalledTimes(1);
     });
 
     it('blocks the desktop before first password rotation and invalidates its cookie on rotation', async () => {
@@ -96,7 +105,8 @@ describe('desktop uses the actual WebUI authorization gates', () => {
             password = value ?? '';
             return value;
         });
-        server = await initWebUI(5099, {} as OneBotManager);
+        const launchQq = vi.fn(async () => null);
+        server = await initWebUI(5099, {} as OneBotManager, undefined, undefined, { launchQq });
         const login = await call('/api/login', '', { password });
         const { token, mustChangePassword } = (await login.json()) as {
             token: string;
@@ -106,6 +116,8 @@ describe('desktop uses the actual WebUI authorization gates', () => {
         const cookie = desktopCookie(login);
         expect((await call('/desktop/', '', undefined, cookie)).status).toBe(401);
         expect((await call('/api/desktop/session', token, {})).status).toBe(403);
+        expect((await call('/api/processes/launch', token, {})).status).toBe(403);
+        expect(launchQq).not.toHaveBeenCalled();
         const newPassword = 'lowercase7';
         const check = await call('/api/auth/check-strength', token, { password: newPassword });
         expect(await check.json()).toMatchObject({
@@ -129,5 +141,8 @@ describe('desktop uses the actual WebUI authorization gates', () => {
         expect(rotated.token).not.toBe(token);
         expect((await call('/desktop/', '', undefined, cookie)).status).toBe(401);
         expect((await call('/desktop/', '', undefined, desktopCookie(rotation))).status).toBe(200);
+        const atLimit = await call('/api/processes/launch', rotated.token, {});
+        expect(atLimit.status).toBe(409);
+        expect(await atLimit.json()).toMatchObject({ code: 'QQ_INSTANCE_LIMIT' });
     });
 });

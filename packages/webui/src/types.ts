@@ -501,6 +501,7 @@ export interface SystemInfo {
         vncUrl: string;
         /** True only when this server actually serves the integrated /desktop/ gateway. */
         desktopAvailable?: boolean;
+        canLaunchQq?: boolean;
     };
     cpu: {
         model: string;

@@ -238,6 +238,7 @@ export interface ApiClient {
     // ---- hook processes ----
     processes: {
         list(signal?: AbortSignal): Promise<HookProcessInfo[]>;
+        launch(signal?: AbortSignal): Promise<{ pid: number }>;
         load(pid: number, signal?: AbortSignal): Promise<ProcessActionResult>;
         unload(pid: number, signal?: AbortSignal): Promise<ProcessActionResult>;
         refresh(pid: number, signal?: AbortSignal): Promise<ProcessActionResult>;
