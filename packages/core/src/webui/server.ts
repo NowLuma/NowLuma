@@ -243,7 +243,7 @@ export async function initWebUI(
         restart?: () => void;
         updateRoot?: string;
         kernelPolicy?: KernelPolicyStore;
-        launchQq?: () => Promise<number | null>;
+        launchQq?: () => Promise<number>;
     } = {},
 ): Promise<{ port: number; stop: () => Promise<void> }> {
     const webuiTarget = resolveWebuiTarget(process.env.NOWLUMA_WEBUI_TARGET);
@@ -1112,11 +1112,6 @@ export async function initWebUI(
         app.post('/api/processes/launch', async (c) => {
             try {
                 const pid = await launchQq();
-
-                if (pid === null) {
-                    return c.json({ code: 'QQ_INSTANCE_LIMIT', message: 'QQ 窗口已达上限' }, 409);
-                }
-
                 return c.json({ pid }, 202);
             } catch (error) {
                 log.warn('Could not launch another QQ: %s', String(error));

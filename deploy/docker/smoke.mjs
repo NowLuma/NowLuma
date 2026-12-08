@@ -10,14 +10,12 @@ const volumes = ['config', 'data', 'logs', 'home'].map((part) => `${name}-${part
 const password = `Aa!${randomBytes(24).toString('base64url')}`;
 const base = 'http://127.0.0.1:19099';
 const primaryHome = '/home/nowluma';
-const extraProfiles = '/home/nowluma/qq-instances';
-const extraHome = `${extraProfiles}/2`;
-const markers = [
-  `${primaryHome}/.config/QQ/ci-marker`,
-  `${primaryHome}/.local/share/ci-marker`,
-  `${extraHome}/.config/QQ/ci-marker`,
-  `${extraHome}/.local/share/ci-marker`,
-];
+const profilesHome = `${primaryHome}/qq-instances`;
+const profileHomes = [primaryHome, ...[2, 3, 4, 5].map((slot) => `${profilesHome}/${slot}`)];
+const markers = profileHomes.flatMap((home) => [
+  `${home}/.config/QQ/ci-marker`,
+  `${home}/.local/share/ci-marker`,
+]);
 let token;
 let desktopCookie = '';
 function docker(...args) {
@@ -216,27 +214,21 @@ function assertProfile(profile, home) {
   );
   assert.equal(profile.environment.DISPLAY, ':99', `DISPLAY of QQ pid ${profile.pid}`);
 }
-async function waitForPair(primaryPid, extraPid) {
+async function waitForHomes(homes) {
   const profiles = await waitForProfiles(
-    'the primary and extra QQ did not appear together',
+    `QQ profiles did not appear at ${homes.join(', ')}`,
     (candidates) =>
-      candidates.length === 2 &&
-      candidates.some((profile) => profile.pid === primaryPid) &&
-      candidates.some((profile) => profile.pid === extraPid),
+      candidates.length === homes.length &&
+      homes.every((home) => candidates.some((profile) => profile.environment.HOME === home)),
   );
-  const primary = profiles.find((profile) => profile.pid === primaryPid);
-  const extra = profiles.find((profile) => profile.pid === extraPid);
-  assertProfile(primary, primaryHome);
-  assertProfile(extra, extraHome);
-  assert.notEqual(primary.environment.HOME, extra.environment.HOME);
-  assert.ok(primary.environment.DBUS_SESSION_BUS_ADDRESS);
-  assert.equal(
-    primary.environment.DBUS_SESSION_BUS_ADDRESS,
-    extra.environment.DBUS_SESSION_BUS_ADDRESS,
-    'the extra QQ must share the primary session bus',
-  );
-  await waitForMappedWindows([primaryPid, extraPid]);
-  return { primary, extra };
+  const bus = profiles[0].environment.DBUS_SESSION_BUS_ADDRESS;
+  assert.ok(bus);
+  return homes.map((home) => {
+    const profile = profiles.find((candidate) => candidate.environment.HOME === home);
+    assertProfile(profile, home);
+    assert.equal(profile.environment.DBUS_SESSION_BUS_ADDRESS, bus);
+    return profile.pid;
+  });
 }
 function checkMarkers() {
   for (const marker of markers) {
@@ -250,14 +242,11 @@ function writeMarkers() {
     '1000:1000',
     name,
     'sh',
+    '-eu',
     '-c',
-    [
-      `mkdir -p ${primaryHome}/.local/share ${extraHome}/.local/share`,
-      `printf saved > ${markers[0]}`,
-      `printf saved > ${markers[1]}`,
-      `printf saved > ${markers[2]}`,
-      `printf saved > ${markers[3]}`,
-    ].join('; '),
+    'for marker in "$@"; do mkdir -p "$(dirname "$marker")"; printf saved > "$marker"; done',
+    'sh',
+    ...markers,
   );
   checkMarkers();
 }
@@ -275,102 +264,51 @@ function checkFreshProfile(list) {
     name,
     'sh',
     '-c',
-    'for slot in 2 3 4; do if [ -d "/home/nowluma/qq-instances/$slot" ]; then echo "$slot"; fi; done',
+    'if [ -d "$1" ]; then find "$1" -mindepth 1 -maxdepth 1 -type d; fi',
+    'sh',
+    profilesHome,
   );
   assert.equal(extra, '', 'a fresh volume must not contain extra QQ profiles');
 }
-async function waitForRestoredProfiles() {
-  const profiles = await waitForProfiles(
-    'the primary and reopened extra QQ did not appear after restart',
-    (candidates) =>
-      candidates.length === 2 &&
-      candidates.some((profile) => profile.environment.HOME === primaryHome) &&
-      candidates.some((profile) => profile.environment.HOME === extraHome),
-  );
-  const primary = profiles.find((profile) => profile.environment.HOME === primaryHome);
-  const extra = profiles.find((profile) => profile.environment.HOME === extraHome);
-  assertProfile(primary, primaryHome);
-  assertProfile(extra, extraHome);
-  assert.notEqual(primary.pid, extra.pid);
-  await waitForMappedWindows([primary.pid, extra.pid]);
-}
-async function exitExtraAndRelaunch(primaryPid, extraPid) {
-  // This disposable container never signs in. Signal only the candidate extra
-  // process; the primary QQ and the WebUI must stay untouched.
+async function exitExtraAndRelaunch(pids) {
+  const extraPid = pids[1];
+  // Check that a freed slot is reused without disturbing the other clients.
   docker('exec', '--user', '1000:1000', name, 'kill', '-TERM', String(extraPid));
-  await waitForProfiles(
-    'the extra QQ did not exit',
-    (candidates) =>
-      candidates.length === 1 &&
-      candidates[0].pid === primaryPid &&
-      candidates[0].environment.HOME === primaryHome,
-    60,
-  );
   await waitForProcessExit(extraPid);
+  const remaining = pids.toSpliced(1, 1);
+  assert.deepEqual(await waitForHomes(profileHomes.toSpliced(1, 1)), remaining);
   assert.equal(
     docker('inspect', '--format', '{{.State.Running}}', name),
     'true',
     'the container must keep running without the extra QQ',
   );
   assert.equal((await api('/api/system')).deployment.canLaunchQq, true);
-  await waitForMappedWindows([primaryPid]);
+  await waitForMappedWindows(remaining);
   checkMarkers();
 
   const relaunched = await launchQq();
   assert.equal(relaunched.status, 202);
   assert.equal(typeof relaunched.body.pid, 'number');
   assert.notEqual(relaunched.body.pid, extraPid, 'a second launch must spawn a new QQ');
-  await waitForPair(primaryPid, relaunched.body.pid);
+  const reopened = pids.with(1, relaunched.body.pid);
+  assert.deepEqual(await waitForHomes(profileHomes), reopened, 'reopening must reuse slot 2');
+  await waitForMappedWindows(reopened);
   checkMarkers();
-  return relaunched.body.pid;
 }
-async function checkLaunchLimit() {
-  await waitForProfiles(
-    'the two persisted QQ profiles were not running before the limit check',
-    (candidates) =>
-      candidates.length === 2 &&
-      candidates.some((profile) => profile.environment.HOME === primaryHome) &&
-      candidates.some((profile) => profile.environment.HOME === extraHome),
-  );
-  for (const slot of [3, 4]) {
+async function launchAdditionalClients(primaryPid) {
+  const pids = [primaryPid];
+  for (const home of profileHomes.slice(1)) {
     const response = await launchQq();
-    assert.equal(response.status, 202, `HTTP ${response.status} launching slot ${slot}`);
-    assert.equal(typeof response.body.pid, 'number');
+    assert.equal(response.status, 202, `HTTP ${response.status} launching QQ at ${home}`);
     const pid = response.body.pid;
-    const profiles = await waitForProfiles(
-      `the extra QQ in slot ${slot} did not appear`,
-      (candidates) =>
-        candidates.length === slot &&
-        candidates.some((profile) => profile.pid === pid) &&
-        candidates.some((profile) => profile.environment.HOME === `${extraProfiles}/${slot}`),
-    );
-    assertProfile(
-      profiles.find((profile) => profile.pid === pid),
-      `${extraProfiles}/${slot}`,
-    );
+    assert.ok(Number.isInteger(pid) && pid > 0, `expected a QQ pid for ${home}`);
+    pids.push(pid);
+    await waitForMappedWindows([pid]);
   }
 
-  const profiles = await waitForProfiles(
-    'four total QQ profiles did not stay running',
-    (candidates) => candidates.length === 4,
-  );
-  assert.deepEqual(
-    profiles.map((profile) => profile.environment.HOME).sort(),
-    [primaryHome, extraHome, `${extraProfiles}/3`, `${extraProfiles}/4`].sort(),
-  );
-  for (const profile of profiles) {
-    assert.equal(profile.environment.DISPLAY, ':99');
-  }
-  const pids = profiles.map(({ pid }) => pid);
-  await waitForMappedWindows(pids);
+  assert.deepEqual(await waitForHomes(profileHomes), pids, 'each QQ must own its profile');
   await checkWindowSwitch(pids);
-
-  const rejected = await launchQq();
-  assert.equal(rejected.status, 409);
-  assert.equal(rejected.body.code, 'QQ_INSTANCE_LIMIT');
-  assert.equal(typeof rejected.body.message, 'string');
-  assert.ok(rejected.body.message.length > 0, 'the limit response must explain the refusal');
-  assert.equal('pid' in rejected.body, false, 'a refused launch must not report a PID');
+  return pids;
 }
 async function checkAuthenticatedDesktop() {
   assert.equal((await fetch(`${base}/desktop/`)).status, 401);
@@ -517,24 +455,17 @@ try {
 
   const unauthenticated = await launchQq({ authenticated: false });
   assert.equal(unauthenticated.status, 401, 'launching QQ must require an admin session');
-  const launched = await launchQq();
-  assert.equal(launched.status, 202);
-  assert.equal(typeof launched.body.pid, 'number');
-  assert.ok(Number.isInteger(launched.body.pid) && launched.body.pid > 0);
-  const extraPid = launched.body.pid;
-  assert.notEqual(extraPid, primaryPid);
-  await waitForPair(primaryPid, extraPid);
-  await checkWindowSwitch([primaryPid, extraPid]);
+  const pids = await launchAdditionalClients(primaryPid);
   writeMarkers();
   const machineIdHash = docker('exec', name, 'sha256sum', `${primaryHome}/.machine-id`);
-  await exitExtraAndRelaunch(primaryPid, extraPid);
+  await exitExtraAndRelaunch(pids);
 
   stop();
   docker('start', name);
   await waitHealthy();
   await login();
   await checkDesktopAndKernelGate();
-  await waitForRestoredProfiles();
+  await waitForMappedWindows(await waitForHomes(profileHomes));
   checkMarkers();
   assert.equal(docker('exec', name, 'sha256sum', `${primaryHome}/.machine-id`), machineIdHash);
   stop();
@@ -543,14 +474,13 @@ try {
   await waitHealthy();
   await login();
   await checkDesktopAndKernelGate();
-  await waitForRestoredProfiles();
+  await waitForMappedWindows(await waitForHomes(profileHomes));
   checkMarkers();
   assert.equal(docker('exec', name, 'sha256sum', `${primaryHome}/.machine-id`), machineIdHash);
   assert.equal((await api('/api/system/settings')).settings.vncPort, 6123);
-  await checkLaunchLimit();
   stop();
   console.log(
-    'PASS: image startup, single fresh profile, admin-only QQ launch, mapped X11 windows and remote focus switching, per-profile HOME/XDG persistence, extra exit/reopen, instance limit, graceful stop, account kernel gate, authenticated same-origin desktop, config, complete HOME and machine ID across restart/recreation.',
+    'PASS: image startup, single fresh profile, admin-only QQ launch, five mapped QQ clients and remote focus switching, profile reuse after exit, graceful stop, account kernel gate, authenticated same-origin desktop, config, all five profiles and machine ID across restart/recreation.',
   );
 } catch (error) {
   console.error(error.message);

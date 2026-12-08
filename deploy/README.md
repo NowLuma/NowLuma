@@ -89,7 +89,7 @@ Compose 项目名固定为 `nowluma`，卷名不随源码目录名变化：
 | `nowluma_logs` | `/app/logs` | 运行日志 |
 | `nowluma_qq-home` | `/home/nowluma` | QQ 完整用户环境、自动登录设置、凭据、用户存储和机器 ID |
 
-程序和 QQ 固定以 UID/GID **1000** 运行。首个 QQ 和程序共用 `/home/nowluma`；额外 QQ 分别使用 `qq-instances/2` 到 `qq-instances/4`，同样保存在 `nowluma_qq-home` 卷内。
+程序和 QQ 固定以 UID/GID **1000** 运行。首个 QQ 和程序共用 `/home/nowluma`；额外 QQ 从 `qq-instances/2` 开始各用一个目录，同样保存在 `nowluma_qq-home` 卷内。
 `XDG_CONFIG_HOME=/home/nowluma/.config`，QQ 的配置目录是其中的 `QQ`。
 整个 HOME 会保存，包括 `.local/share` 等目录，而不仅是 `login.db`。
 机器 ID 在 HOME 中首次生成，容器重建后继续复用；主机名固定为 `nowluma`。

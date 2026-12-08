@@ -105,7 +105,9 @@ describe('desktop uses the actual WebUI authorization gates', () => {
             password = value ?? '';
             return value;
         });
-        const launchQq = vi.fn(async () => null);
+        const launchQq = vi.fn(async () => {
+            throw new Error('QQ could not start');
+        });
         server = await initWebUI(5099, {} as OneBotManager, undefined, undefined, { launchQq });
         const login = await call('/api/login', '', { password });
         const { token, mustChangePassword } = (await login.json()) as {
@@ -141,8 +143,8 @@ describe('desktop uses the actual WebUI authorization gates', () => {
         expect(rotated.token).not.toBe(token);
         expect((await call('/desktop/', '', undefined, cookie)).status).toBe(401);
         expect((await call('/desktop/', '', undefined, desktopCookie(rotation))).status).toBe(200);
-        const atLimit = await call('/api/processes/launch', rotated.token, {});
-        expect(atLimit.status).toBe(409);
-        expect(await atLimit.json()).toMatchObject({ code: 'QQ_INSTANCE_LIMIT' });
+        const failed = await call('/api/processes/launch', rotated.token, {});
+        expect(failed.status).toBe(500);
+        expect(await failed.json()).toMatchObject({ code: 'QQ_LAUNCH_FAILED' });
     });
 });

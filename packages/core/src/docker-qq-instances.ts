@@ -1,14 +1,13 @@
 import { createLogger } from '@nowluma/common/logger';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
 const log = createLogger('QQDesktop');
-const EXTRA_SLOTS = [2, 3, 4] as const;
-type Slot = (typeof EXTRA_SLOTS)[number];
+const FIRST_EXTRA_SLOT = 2;
 const run = promisify(execFile);
 
 /** Cycle the windows on the managed container display in client-list order. */
@@ -32,12 +31,12 @@ export async function switchDockerWindow(): Promise<void> {
 
 /** Extra clients share the container desktop, but each owns its persisted HOME. */
 export function createDockerQqInstances(primaryHome: string) {
-    const homeFor = (slot: Slot) => path.join(primaryHome, 'qq-instances', String(slot));
-    const running = new Map<Slot, { child: ChildProcess; closed: Promise<void> }>();
-    let pending: Promise<number | null> | undefined;
+    const profilesHome = path.join(primaryHome, 'qq-instances');
+    const running = new Map<number, { child: ChildProcess; closed: Promise<void> }>();
+    let pending: Promise<number> | undefined;
 
-    async function start(slot: Slot, restoring: boolean): Promise<number> {
-        const home = homeFor(slot);
+    async function start(slot: number, restoring: boolean): Promise<number> {
+        const home = path.join(profilesHome, String(slot));
         const config = path.join(home, '.config');
         const qq = path.join(config, 'QQ');
         mkdirSync(qq, { recursive: true, mode: 0o700 });
@@ -79,25 +78,50 @@ export function createDockerQqInstances(primaryHome: string) {
 
     return {
         async restore() {
-            for (const slot of EXTRA_SLOTS) {
-                if (existsSync(homeFor(slot))) {
-                    try {
-                        await start(slot, true);
-                    } catch (error) {
-                        log.warn('Could not reopen QQ window %d: %s', slot, String(error));
-                    }
+            let profiles: Dirent[];
+
+            try {
+                profiles = readdirSync(profilesHome, { withFileTypes: true });
+            } catch (error) {
+                if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+                    log.warn('Could not read QQ profiles: %s', String(error));
+                }
+
+                return;
+            }
+
+            const slots: number[] = [];
+
+            for (const profile of profiles) {
+                const slot = Number(profile.name);
+
+                if (
+                    profile.isDirectory() &&
+                    Number.isSafeInteger(slot) &&
+                    slot >= FIRST_EXTRA_SLOT &&
+                    String(slot) === profile.name
+                ) {
+                    slots.push(slot);
+                }
+            }
+
+            for (const slot of slots.sort((a, b) => a - b)) {
+                try {
+                    await start(slot, true);
+                } catch (error) {
+                    log.warn('Could not reopen QQ window %d: %s', slot, String(error));
                 }
             }
         },
-        launch(): Promise<number | null> {
+        launch(): Promise<number> {
             if (pending) {
                 return pending;
             }
 
-            const slot = EXTRA_SLOTS.find((candidate) => !running.has(candidate));
+            let slot = FIRST_EXTRA_SLOT;
 
-            if (slot === undefined) {
-                return Promise.resolve(null);
+            while (running.has(slot)) {
+                slot++;
             }
 
             pending = start(slot, false).finally(() => {

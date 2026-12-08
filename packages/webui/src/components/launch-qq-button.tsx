@@ -30,11 +30,6 @@ export function LaunchQqButton({ refresh }: { refresh: () => void }) {
                     errorDetail: (error) => {
                         if (error instanceof ApiError) {
                             switch (error.code) {
-                                case 'QQ_INSTANCE_LIMIT':
-                                    return t(
-                                        '已打开四个 QQ。',
-                                        'Four QQ clients are already open.',
-                                    );
                                 case 'QQ_LAUNCH_FAILED':
                                     return t('请查看运行日志。', 'Check the runtime log.');
                                 case 'REQUEST_TIMEOUT':
