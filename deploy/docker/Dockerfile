@@ -18,6 +18,8 @@ RUN apt-get update \
         ca-certificates curl xvfb x11-utils x11vnc novnc \
         openbox dbus-x11 ffmpeg tini procps util-linux \
         fontconfig fonts-noto-cjk fonts-noto-color-emoji \
+    && sed -i '/^<keyboard>$/a\  <keybind key="C-S-F12"><action name="NextWindow"><interactive>no</interactive><linear>yes</linear></action></keybind>' /etc/xdg/openbox/rc.xml \
+    && grep -Fq 'key="C-S-F12"' /etc/xdg/openbox/rc.xml \
     && fc-cache -f \
     && test -n "$(fc-list -f '%{file}\n' ':charset=4E2D')" \
     && test -n "$(fc-list -f '%{file}\n' ':charset=1F600')" \

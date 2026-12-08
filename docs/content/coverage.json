@@ -548,7 +548,8 @@
             "id": "process-launch-qq",
             "group": "QQ 会话",
             "labels": [
-                "新开 QQ"
+                "新开 QQ",
+                "切换窗口"
             ],
             "status": "implemented",
             "pages": [

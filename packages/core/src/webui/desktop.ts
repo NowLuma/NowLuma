@@ -9,7 +9,7 @@ import type { Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { parse } from 'hono/utils/cookie';
 import { connectAuthenticatedVnc, RFB_VERSION } from './desktop-rfb';
-import { DESKTOP_CLIENT, DESKTOP_HTML, DESKTOP_STYLE } from './desktop-page';
+import { DESKTOP_CLIENT, DESKTOP_STYLE, desktopHtml } from './desktop-page';
 
 const log = createLogger('Desktop');
 const COOKIE = 'nowluma_desktop_session';
@@ -51,6 +51,7 @@ export function desktopOriginAllowed(
 
 export interface DesktopOptions {
     enabled: boolean;
+    showWindowSwitch?: boolean;
     sessionAllowed: (token: string) => boolean;
     passwordFile?: string;
     staticRoot?: string;
@@ -99,7 +100,7 @@ export function createDesktopGateway(app: Hono, config: DesktopOptions) {
             'Content-Security-Policy',
             "default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'",
         );
-        return c.html(DESKTOP_HTML);
+        return c.html(desktopHtml(config.showWindowSwitch === true));
     });
     app.get('/desktop/client.js', (c) =>
         c.body(DESKTOP_CLIENT, 200, { 'Content-Type': 'text/javascript; charset=utf-8' }),

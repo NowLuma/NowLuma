@@ -446,6 +446,7 @@ export async function initWebUI(
     const launchQq = desktopEnabled ? listener.launchQq : undefined;
     const desktop = createDesktopGateway(app, {
         enabled: desktopEnabled,
+        showWindowSwitch: launchQq !== undefined,
         sessionAllowed: (token) => {
             const session = sessionTokens.get(token);
             return !!session && !session.mustChangePassword && !consentGatePending;

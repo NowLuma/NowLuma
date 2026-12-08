@@ -106,12 +106,12 @@ async function processes() {
   assert.ok(Array.isArray(list), 'process list must be an array');
   return list;
 }
-/** Read a process's own environment; the profile HOME and XDG paths live there. */
+/** QQ inherits the container's trace capability; inspect only profile fields from container root. */
 function readEnvironment(pid) {
   const selected = docker(
     'exec',
     '--user',
-    '1000:1000',
+    '0:0',
     name,
     'sh',
     '-c',
@@ -153,10 +153,9 @@ async function waitForProfiles(description, accept, attempts = 90) {
 const x11WindowScript = String.raw`
 const { execFileSync } = require('node:child_process');
 const output = (command, args) => execFileSync(command, args, { encoding: 'utf8' });
-let clientList = '';
-try {
-  clientList = output('xprop', ['-root', '-notype', '_NET_CLIENT_LIST']);
-} catch {}
+const clientList = output('xprop', ['-root', '-notype', '_NET_CLIENT_LIST']);
+const active = output('xprop', ['-root', '-notype', '_NET_ACTIVE_WINDOW'])
+  .match(/0x[0-9a-f]+/i)?.[0];
 const windows = [];
 for (const [id] of clientList.matchAll(/0x[0-9a-f]+/gi)) {
   let pid = null;
@@ -169,7 +168,7 @@ for (const [id] of clientList.matchAll(/0x[0-9a-f]+/gi)) {
   try {
     mapped = /Map State:\s*IsViewable/.test(output('xwininfo', ['-id', id]));
   } catch {}
-  windows.push({ id, pid, mapped });
+  windows.push({ id, pid, mapped, focused: id === active });
 }
 process.stdout.write(JSON.stringify(windows));
 `;
@@ -362,7 +361,9 @@ async function checkLaunchLimit() {
   for (const profile of profiles) {
     assert.equal(profile.environment.DISPLAY, ':99');
   }
-  await waitForMappedWindows(profiles.map(({ pid }) => pid));
+  const pids = profiles.map(({ pid }) => pid);
+  await waitForMappedWindows(pids);
+  await checkWindowSwitch(pids);
 
   const rejected = await launchQq();
   assert.equal(rejected.status, 409);
@@ -371,7 +372,7 @@ async function checkLaunchLimit() {
   assert.ok(rejected.body.message.length > 0, 'the limit response must explain the refusal');
   assert.equal('pid' in rejected.body, false, 'a refused launch must not report a PID');
 }
-async function checkAuthenticatedDesktop() {
+async function checkAuthenticatedDesktop(exercise) {
   assert.equal((await fetch(`${base}/desktop/`)).status, 401);
   assert.equal((await fetch(`${base}/desktop/?token=${token}`)).status, 401);
   const response = await fetch(`${base}/desktop/`, { headers: { Cookie: desktopCookie } });
@@ -427,9 +428,46 @@ async function checkAuthenticatedDesktop() {
     const initialization = await next();
     assert.ok(initialization.length >= 24, 'actual VNC server initialization');
     assert.ok(initialization.readUInt16BE(0) > 0 && initialization.readUInt16BE(2) > 0);
+    await exercise?.(ws);
   } finally {
     ws.close();
   }
+}
+async function waitForFocus(pids, previous) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const window = inspectWindows().find(
+      ({ focused, id, pid }) => focused && id !== previous && pids.includes(pid),
+    );
+    if (window) return window;
+    await delay(200);
+  }
+  throw new Error(`QQ window focus did not move from ${previous ?? 'the desktop'}`);
+}
+async function checkWindowSwitch(pids) {
+  await checkAuthenticatedDesktop(async (ws) => {
+    const sendKey = (key, down) => {
+      const event = Buffer.from([4, Number(down), 0, 0, 0, 0, 0, 0]);
+      event.writeUInt32BE(key, 4);
+      ws.send(event);
+    };
+    let focused = await waitForFocus(pids);
+    const seen = new Set([focused.pid]);
+    const windowCount = inspectWindows().filter(
+      ({ mapped, pid }) => mapped && pids.includes(pid),
+    ).length;
+    for (let i = 1; i < windowCount && seen.size < pids.length; i++) {
+      // The browser toolbar sends this same shortcut through the authenticated RFB connection.
+      sendKey(0xffe3, true); // Left Control
+      sendKey(0xffe1, true); // Left Shift
+      sendKey(0xffc9, true); // F12
+      sendKey(0xffc9, false);
+      sendKey(0xffe1, false);
+      sendKey(0xffe3, false);
+      focused = await waitForFocus(pids, focused.id);
+      seen.add(focused.pid);
+    }
+    assert.deepEqual(seen, new Set(pids), 'the desktop shortcut can focus every QQ client');
+  });
 }
 async function checkDesktopAndKernelGate({ fresh = false } = {}) {
   const system = await api('/api/system');
@@ -495,6 +533,7 @@ try {
   const extraPid = launched.body.pid;
   assert.notEqual(extraPid, primaryPid);
   await waitForPair(primaryPid, extraPid);
+  await checkWindowSwitch([primaryPid, extraPid]);
   writeMarkers();
   const machineIdHash = docker('exec', name, 'sha256sum', `${primaryHome}/.machine-id`);
   await exitExtraAndRelaunch(primaryPid, extraPid);
@@ -520,7 +559,7 @@ try {
   await checkLaunchLimit();
   stop();
   console.log(
-    'PASS: image startup, single fresh profile, admin-only QQ launch with mapped X11 windows, per-profile HOME/XDG persistence, extra exit/reopen, instance limit, graceful stop, account kernel gate, authenticated same-origin desktop, config, complete HOME and machine ID across restart/recreation.',
+    'PASS: image startup, single fresh profile, admin-only QQ launch, mapped X11 windows and remote focus switching, per-profile HOME/XDG persistence, extra exit/reopen, instance limit, graceful stop, account kernel gate, authenticated same-origin desktop, config, complete HOME and machine ID across restart/recreation.',
   );
 } catch (error) {
   console.error(error.message);
