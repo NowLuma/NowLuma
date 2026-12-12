@@ -63,7 +63,7 @@ nowluma logs                # 查看日志
 nowluma doctor              # 部署诊断
 nowluma pull                # 拉取已保存版本
 nowluma update              # 重新应用已保存版本
-nowluma update 2.6.0        # 拉取并切换到指定版本
+nowluma update 2.6.1        # 拉取并切换到指定版本
 ```
 
 `nowluma` 由安装向导为当前用户注册；非 root 且无法写入系统路径时，把 `~/.local/bin` 加入 `PATH`。旧安装没有这个命令，继续使用 `bash deploy/manage.sh start`（同样支持 `stop`、`restart`、`logs`、`doctor`、`pull`、`update`），或重跑安装命令并选择原安装目录。

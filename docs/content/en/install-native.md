@@ -27,7 +27,7 @@ Terminal install: download, verify and extract in a fresh empty directory so exi
 ```bash
 (
   set -euo pipefail
-  version=2.6.0
+  version=2.6.1
   archive="Nowluma-v$version-linux-x64-lite.tar.gz"
   base="https://github.com/NowLuma/NowLuma/releases/download/v$version"
   mkdir -m 700 -- "$HOME/Nowluma-$version"

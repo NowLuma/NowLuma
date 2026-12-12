@@ -81,7 +81,7 @@ Docker 必须保留**完整** HOME 卷，而不只是 `login.db`。程序固定 
 
 ## 升级
 
-- Docker：先停服务并备份，再用 `nowluma update 2.6.0` 切换版本。源码部署更新源码后运行 `nowluma start`。两种方式都复用现有卷。`docker compose down -v` 会删除命名数据卷和 QQ HOME。
+- Docker：先停服务并备份，再用 `nowluma update 2.6.1` 切换版本。源码部署更新源码后运行 `nowluma start`。两种方式都复用现有卷。`docker compose down -v` 会删除命名数据卷和 QQ HOME。
 - 旧安装没有 `nowluma` 时，继续使用对应的 `bash deploy/manage.sh` 命令，或重跑安装命令并选择原安装目录。
 - 原生：替换发行目录中的程序文件，保留 `config/`、`data/`、`logs/` 与 QQ 目录。
 - 数据库结构升级由程序自行迁移；迁移期间界面会显示账号不可用或后台迁移状态，不要重复启动多个实例。

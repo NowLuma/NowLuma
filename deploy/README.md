@@ -10,7 +10,7 @@ bash <(curl -qfsSL --proto =https https://nowluma.github.io/NowLuma/install.sh |
 
 先选简体中文或 English，向导再检查 Docker 和 Compose v2。缺少 Docker 时，可选择官方安装脚本或第三方 LinuxMirrors；后者提供镜像源选择。向导显示命令并等待确认。已有 Docker 则沿用当前配置和镜像源。
 
-选择安装目录（默认 `$HOME/Nowluma`）、访问方式、端口和时区。首次安装默认拉取 `wsxyt/nowluma:latest`，通过 Docker 已配置的镜像源下载，并将实际镜像摘要保存到 `deploy/.env`。重跑向导沿用原版本。要安装指定版本，在命令末尾加 `--version 2.6.0`，可选标签见 [Docker Hub](https://hub.docker.com/r/wsxyt/nowluma/tags)。
+选择安装目录（默认 `$HOME/Nowluma`）、访问方式、端口和时区。首次安装默认拉取 `wsxyt/nowluma:latest`，通过 Docker 已配置的镜像源下载，并将实际镜像摘要保存到 `deploy/.env`。重跑向导沿用原版本。要安装指定版本，在命令末尾加 `--version 2.6.1`，可选标签见 [Docker Hub](https://hub.docker.com/r/wsxyt/nowluma/tags)。
 
 访问方式默认是「仅本机/SSH」。也可以选择局域网，或显式选择公网模式：公网模式会再次说明风险并要求确认，默认不选；它只发布控制台端口，桌面经同源 `/desktop/` 随控制台可达，OneBot 端口与后台 VNC 保持回环。公网入口必须自行准备 HTTPS 与防火墙。
 
@@ -58,7 +58,7 @@ nowluma logs                # 跟踪日志
 nowluma doctor              # 部署诊断
 nowluma pull                # 拉取已保存的镜像
 nowluma update              # 重新应用已保存的镜像
-nowluma update 2.6.0        # 拉取并切换到指定版本
+nowluma update 2.6.1        # 拉取并切换到指定版本
 ```
 
 不带参数运行 `nowluma` 会显示数字菜单。`start` 使用已拉取的版本镜像（源码部署则构建 `nowluma:local`）并等待健康检查。`restart` 正常结束进程并等待恢复，不拉取或构建。`stop` 不删除数据卷。
@@ -199,9 +199,9 @@ nowluma restart
 ## 8. 升级、备份、卸载
 
 - 先 `nowluma stop`，再备份四个卷，避免复制正在写入的 SQLite/WAL。
-- 镜像部署：运行 `nowluma update 2.6.0` 切换到指定版本。启动检查通过后，新版本才会写入 `deploy/.env`。若启动失败，运行 `nowluma start` 恢复原镜像，查看 `nowluma logs` 排查原因。
+- 镜像部署：运行 `nowluma update 2.6.1` 切换到指定版本。启动检查通过后，新版本才会写入 `deploy/.env`。若启动失败，运行 `nowluma start` 恢复原镜像，查看 `nowluma logs` 排查原因。
 - 不带版本号的 `nowluma update` 会重新应用已保存的镜像，保留固定的摘要。
-- 旧安装没有 `nowluma` 命令时，重跑安装向导并选择原安装目录，再运行 `nowluma update 2.6.0`。
+- 旧安装没有 `nowluma` 命令时，重跑安装向导并选择原安装目录，再运行 `nowluma update 2.6.1`。
 - 原生更新按 SemVer 比较版本。预发行版可升级到更高的预发行版（如 rc.2 → rc.10）或正式版；正式版只接收正式版。下载与重启前会请求确认。
 - 源码部署：更新源码后运行 `nowluma start`。以上方式均复用原卷，普通启动不会改变部署模式。
 - 原生升级保留 `config/`、`data/`、`logs/`；QQ 的目录不搬动。
@@ -217,7 +217,7 @@ nowluma restart
 ```bash
 (
   set -euo pipefail
-  version=2.6.0
+  version=2.6.1
   archive="Nowluma-v$version-linux-x64-lite.tar.gz"
   base="https://github.com/NowLuma/NowLuma/releases/download/v$version"
   mkdir -m 700 -- "$HOME/Nowluma-$version"

@@ -1,7 +1,7 @@
 {
   "license": "GPL-3.0-only",
   "name": "@nowluma/mcp",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "description": "MCP server exposing the Nowluma OneBot action catalog (docs + JSON Schemas) and optional execution to LLM clients.",
   "repository": {
     "type": "git",
@@ -42,7 +42,7 @@
   ],
   "dependencies": {
     "@modelcontextprotocol/server": "^2.3.1",
-    "ws": "^8.21.0"
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.3.1",

@@ -7,7 +7,9 @@ catalog:
   typescript: ~6.0.2
 
 overrides:
-  'tar': ^7.5.13
+  # node-gyp 13.2 uses the tar 8 API for the optional SQLite build.
+  '@appthreat/sqlite3>node-gyp': ^13.2.0
+  'cross-spawn@<7.1.2': 7.1.2
   'esbuild@<0.28.1': ^0.28.1
   '@babel/core@<7.29.6': ^7.29.6
   'qs@<=6.16.0': ^6.16.1
@@ -24,7 +26,7 @@ overrides:
   'baseline-browser-mapping@<2.11.0': 2.11.0
   'figlet@<1.11.3': 1.11.3
   'seroval@<1.6.11': 1.6.11
-  'minimatch@<11.0.3': 11.0.3
+  'minimatch@<11.0.12': 11.0.12
   'source-map-js@<1.2.2': 1.2.2
   'proxy-addr@<2.0.8': 2.0.8
   'zod@>=4.0.0 <4.6.6': ^4.6.6
