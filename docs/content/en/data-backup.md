@@ -81,7 +81,7 @@ If QQ's server expires the session or requests verification, complete it in QQ. 
 
 ## Upgrade
 
-- Docker: stop the service and back up your data, then run `nowluma update 2.6.0` to switch versions. For a source deployment, update the checkout and run `nowluma start`. Both reuse existing volumes. `docker compose down -v` deletes the named data volumes and QQ HOME.
+- Docker: stop the service and back up your data, then run `nowluma update 2.6.1` to switch versions. For a source deployment, update the checkout and run `nowluma start`. Both reuse existing volumes. `docker compose down -v` deletes the named data volumes and QQ HOME.
 - On an older install without `nowluma`, keep using the matching `bash deploy/manage.sh` commands, or rerun the installer and select the existing directory.
 - Native: replace program files in the release directory, keeping `config/`, `data/`, `logs/` and the QQ directory.
 - The program migrates database schemas itself. During migration the UI may mark accounts unavailable or migrating; do not start duplicate instances.

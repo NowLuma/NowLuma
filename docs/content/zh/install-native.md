@@ -27,7 +27,7 @@ Linux Lite 完全在终端安装，不需要浏览器或手动下载；Windows �
 ```bash
 (
   set -euo pipefail
-  version=2.6.0
+  version=2.6.1
   archive="Nowluma-v$version-linux-x64-lite.tar.gz"
   base="https://github.com/NowLuma/NowLuma/releases/download/v$version"
   mkdir -m 700 -- "$HOME/Nowluma-$version"

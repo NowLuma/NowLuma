@@ -1,7 +1,7 @@
 {
   "license": "GPL-3.0-only",
   "name": "@nowluma/core",
-  "version": "2.6.0",
+  "version": "2.6.1",
   "description": "Nowluma core - NTQQ packet sniffer with Node.js native addon",
   "private": true,
   "type": "module",
@@ -50,7 +50,7 @@
     "@nowluma/websocket": "workspace:*",
     "fflate": "^0.8.3",
     "otpauth": "^9.5.1",
-    "tar": "^7.5.22"
+    "tar": "^8.1.7"
   },
   "devDependencies": {
     "@hono/node-server": "^2.1.6",

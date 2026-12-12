@@ -29,7 +29,7 @@ bash <(curl -qfsSL --proto =https https://nowluma.github.io/NowLuma/install.sh |
 
 Choose a language and an installation directory (default `$HOME/Nowluma`). The wizard checks Docker and Compose v2; if either is missing you can approve the official installer or the third-party LinuxMirrors script. Existing Docker and mirror settings are left unchanged. The wizard itself needs no root shell; only Docker installation or access commands are elevated with sudo when prompted.
 
-The first install pulls `wsxyt/nowluma:latest` using Docker's configured mirrors. The wizard saves the image digest in `deploy/.env` and reuses it on subsequent runs. To install a specific version, append `--version 2.6.0` or another [Docker Hub tag](https://hub.docker.com/r/wsxyt/nowluma/tags).
+The first install pulls `wsxyt/nowluma:latest` using Docker's configured mirrors. The wizard saves the image digest in `deploy/.env` and reuses it on subsequent runs. To install a specific version, append `--version 2.6.1` or another [Docker Hub tag](https://hub.docker.com/r/wsxyt/nowluma/tags).
 
 The wizard uses these setup defaults:
 
@@ -86,7 +86,7 @@ With no arguments it shows a numeric menu; subcommands can also be given directl
 | `nowluma logs`    | Follow the container log                                                 |
 | `nowluma doctor`  | Check the container, processes, ports and directories                    |
 | `nowluma pull`    | Pull only the image saved in `deploy/.env`                               |
-| `nowluma update`  | Reapply the saved image; `nowluma update 2.6.0` switches to that version |
+| `nowluma update`  | Reapply the saved image; `nowluma update 2.6.1` switches to that version |
 
 `nowluma` finds the installation directory through the current user's deployment registration, so it works from any directory. Older installs (for example an rc.2 deployment without the new CLI) keep using `bash deploy/manage.sh start` (also `stop`, `restart`, `logs`, `doctor`, `pull` and `update`); rerun the installer and select the existing installation directory to gain `nowluma` without changing `.env` or volumes.
 
@@ -142,8 +142,8 @@ Open as many clients as your server can run. Each can be stopped independently. 
 ## Upgrade and removal
 
 1. Stop and back up all four volumes to avoid copying live SQLite/WAL.
-2. For an image deployment, run `nowluma update 2.6.0` to upgrade. The new version is saved in `deploy/.env` after the startup check passes. If startup fails, run `nowluma start` to restore the previous image. Without a version, `nowluma update` reapplies the saved image.
-3. If an older installation lacks the `nowluma` command, rerun the wizard, select the existing directory and run `nowluma update 2.6.0`. For a source deployment, update the checkout and run `nowluma start`. Both reuse the existing volumes.
+2. For an image deployment, run `nowluma update 2.6.1` to upgrade. The new version is saved in `deploy/.env` after the startup check passes. If startup fails, run `nowluma start` to restore the previous image. Without a version, `nowluma update` reapplies the saved image.
+3. If an older installation lacks the `nowluma` command, rerun the wizard, select the existing directory and run `nowluma update 2.6.1`. For a source deployment, update the checkout and run `nowluma start`. Both reuse the existing volumes.
 4. Do not use `down -v` to upgrade.
 5. Confirm backups before deleting anything; normal `stop` keeps data.
 
