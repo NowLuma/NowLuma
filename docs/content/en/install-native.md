@@ -27,7 +27,7 @@ Terminal install: download, verify and extract in a fresh empty directory so exi
 ```bash
 (
   set -euo pipefail
-  version=2.5.1
+  version=2.6.0
   archive="Nowluma-v$version-linux-x64-lite.tar.gz"
   base="https://github.com/NowLuma/NowLuma/releases/download/v$version"
   mkdir -m 700 -- "$HOME/Nowluma-$version"
@@ -41,7 +41,7 @@ Terminal install: download, verify and extract in a fresh empty directory so exi
 ```
 
 - If verification fails, do not extract or run it; download again. Systems without `sha256sum` can use `shasum -a 256 -c`.
-- A mirror may deliver the archive, but the install and upgrade digest must be obtainable from the official GitHub release `SHA256SUMS` (or official release metadata); a mirror's own checksum alone does not establish provenance.
+- Check mirrored downloads against `SHA256SUMS` from the official GitHub release.
 - Do not extract over an existing installation in place. To upgrade, stop the old instance first, then copy `config/`, `data/` and `logs/` into the new directory; QQ keeps its own data in its user directory.
 - The launcher can also use an executable `node` in the same directory; the Node baseline for a full release is defined by `check-node-version.cjs`.
 

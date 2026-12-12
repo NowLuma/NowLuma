@@ -38,7 +38,7 @@ Windows 启动器可使用本机 QQ；已有可用的 Linux Docker 引擎时，�
 ## 一个控制台，照顾日常操作
 
 - **工作台**：连接工作流、运行读数、可编辑部件与浮动主导航。
-- **QQ 会话**：选择进程、接入账号、确认账号内核、打开桌面。
+- **QQ 会话**：选择进程、接入账号、确认账号内核。Docker 用户点「新开 QQ」即可[同时使用多个账号](https://nowluma.github.io/NowLuma/zh/install-docker.html#多开-qq)。
 - **机器人连接**：按账号配置消息行为与 HTTP / WebSocket 端点。
 - **运行记录**：实时日志、预设与导出，核对连接结果。
 - **调试工具**：接口调用、消息构建和活动记录。
@@ -63,7 +63,7 @@ nowluma logs                # 查看日志
 nowluma doctor              # 部署诊断
 nowluma pull                # 拉取已保存版本
 nowluma update              # 重新应用已保存版本
-nowluma update 2.5.1        # 拉取并切换到指定版本
+nowluma update 2.6.0        # 拉取并切换到指定版本
 ```
 
 `nowluma` 由安装向导为当前用户注册；非 root 且无法写入系统路径时，把 `~/.local/bin` 加入 `PATH`。旧安装没有这个命令，继续使用 `bash deploy/manage.sh start`（同样支持 `stop`、`restart`、`logs`、`doctor`、`pull`、`update`），或重跑安装命令并选择原安装目录。
@@ -74,7 +74,7 @@ nowluma update 2.5.1        # 拉取并切换到指定版本
 
 桌面通过同源 `/desktop/` 访问，无需输入 VNC 密码，也无需额外开放桌面端口。远程访问、备份与故障恢复见[部署指南](deploy/README.md)。
 
-容器 smoke 使用全新 HOME，验证进程发现、未确认账号的接入门禁、桌面认证和重建持久化；它不伪造账号确认，因此真实 hook 接入与真实 QQ 登录仍是单独的实机验证项，不能据此声称消息必达或重启一定免扫码。
+多开时，每个 QQ 有自己的登录资料和设置。要回到已有账号，在「QQ 会话」里找到对应窗口，点「打开窗口」或「重新启动」。重启容器后，之前停止的窗口仍会保持关闭。
 
 ## 使用与许可
 

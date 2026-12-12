@@ -1665,7 +1665,7 @@
                 "nowluma logs",
                 "nowluma doctor",
                 "nowluma pull",
-                "nowluma update 2.5.1"
+                "nowluma update 2.6.0"
             ],
             "status": "unverified",
             "pages": [

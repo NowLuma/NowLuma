@@ -61,7 +61,7 @@ The frontend package is `webui`. Native coverage is separate:
 pnpm test:native
 ```
 
-Record a missing native artifact or target as `NOT_RUN` in the validation report.
+List the platforms, native artifacts and results in the validation report, noting any missing files or environments.
 
 `pnpm dev` tries to attach to a real local QQ; use it only for real runtime testing. Prefer isolated fakes or the Docker smoke.
 
@@ -118,7 +118,7 @@ pnpm release 2.5.0
 - The workflow creates a draft, gathers and verifies artifacts, and only then publishes; a failed draft stays private.
 - `gates` reuses CI verify, Docker start/recreate smoke and Windows checks.
 - Artifacts include the Linux Lite archive, Windows update archive, unsigned exe, image digest and `SHA256SUMS`.
-- The current Docker smoke uses a fresh HOME and verifies process discovery, no auto-attach before account confirmation, desktop authentication and persistence across recreation; real QQ login and hook attach are NOT RUN.
+- The Docker smoke starts five QQ clients in a fresh HOME and checks window switching, independent stops and starts, crash recovery, account consent, desktop authentication and profile persistence across recreation.
 - Record real-account attach, login recovery and message delivery separately from artifact checks and container smoke.
 
 Detailed version, tag and workflow steps are in `docs/releasing.md`.

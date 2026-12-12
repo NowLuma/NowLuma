@@ -80,7 +80,7 @@ If you unloaded a process, press `加载` to resume it.
 - **Corrupt configuration**: the program reports and preserves it; restore from backup, do not overwrite with defaults.
 - **QR scan required after restart**: complete the verification in QQ.
 - **Accounts missing after upgrade**: volumes/directories mounted, UID consistent, no `down -v`.
-- **Still on the old version after updating**: `nowluma update` only reapplies the saved image; switch versions explicitly with `nowluma update 2.5.1`. If the new version fails to start, `.env` keeps the old image; run `nowluma start` to restore it and check `nowluma logs`.
+- **Still on the old version after updating**: run `nowluma update 2.6.0` to switch versions. Without a version, `nowluma update` reapplies the saved image. If startup fails, run `nowluma start` to restore the previous image and check `nowluma logs`.
 
 ## Pages and appearance
 

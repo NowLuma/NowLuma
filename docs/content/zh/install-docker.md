@@ -29,7 +29,7 @@ bash <(curl -qfsSL --proto =https https://nowluma.github.io/NowLuma/install.sh |
 
 先选语言，再选择安装目录（默认 `$HOME/Nowluma`）。向导会检查 Docker 与 Compose v2，缺少时可在确认后运行官方安装脚本或第三方 LinuxMirrors；已有 Docker 与镜像源设置保持不变。安装向导本身不需要 root shell；只有安装或访问 Docker 的命令会按提示使用 sudo。
 
-无需选择版本：首次安装把 `wsxyt/nowluma:latest` 解析为固定镜像摘要并写入 `deploy/.env`，重跑不会自动切换。`wsxyt/nowluma` 的拉取使用 Docker daemon 已配置的镜像源。需要指定版本时，在命令末尾加 `--version 2.5.1` 这样的版本标签，标签见 [Docker Hub](https://hub.docker.com/r/wsxyt/nowluma/tags)。
+首次安装默认拉取 `wsxyt/nowluma:latest`，使用 Docker 已配置的镜像源。向导将实际镜像摘要写入 `deploy/.env`，重跑时沿用原版本。要安装指定版本，在命令末尾加 `--version 2.6.0`，可选标签见 [Docker Hub](https://hub.docker.com/r/wsxyt/nowluma/tags)。
 
 向导中的设置与默认值：
 
@@ -86,7 +86,7 @@ nowluma
 | `nowluma logs`    | 跟踪容器日志                                                            |
 | `nowluma doctor`  | 检查容器、进程、端口与目录                                              |
 | `nowluma pull`    | 只拉取 `deploy/.env` 中已保存的镜像                                     |
-| `nowluma update`  | 重新应用已保存的镜像；`nowluma update 2.5.1` 拉取并切换到显式指定版本   |
+| `nowluma update`  | 重新应用已保存的镜像；`nowluma update 2.6.0` 拉取并切换到指定版本 |
 
 `nowluma` 按当前用户的部署注册表找到安装目录，可以在任意目录执行。旧安装（例如没有新 CLI 的 rc.2 部署）继续使用 `bash deploy/manage.sh start`（同样支持 `stop`、`restart`、`logs`、`doctor`、`pull`、`update`）；重跑安装命令并选择原安装目录后可获得 `nowluma`，已有 `.env` 与数据卷保持不变。
 
@@ -142,8 +142,8 @@ Compose 项目名固定为 `nowluma`，卷名不随源码目录变化：
 ## 升级与卸载
 
 1. 先停服务，再备份四个卷，避免复制正在写入的 SQLite/WAL。
-2. 镜像部署：`nowluma update` 只重新应用 `deploy/.env` 中已保存的镜像；如果保存的是摘要，会继续保持固定，不会自动升级。要切换版本，显式运行 `nowluma update 2.5.1`；新版本未通过启动检查时 `.env` 仍保留原版本，运行 `nowluma start` 恢复。也可以先改 `deploy/.env` 中 `NOWLUMA_IMAGE` 的版本再运行 `nowluma update`。源码部署：更新源码后运行 `nowluma start`。两种方式都复用原卷。
-3. 没有 `nowluma` 的旧安装：先重跑安装命令并选择原安装目录，再运行 `nowluma update 2.5.1`；也可以继续用 `bash deploy/manage.sh update`。
+2. 镜像部署运行 `nowluma update 2.6.0` 升级。新版本通过启动检查后，向导才会更新 `deploy/.env`。若启动失败，运行 `nowluma start` 恢复原镜像。不带版本号的 `nowluma update` 会重新应用已保存的镜像。
+3. 旧安装没有 `nowluma` 命令时，重跑安装向导并选择原安装目录，再运行 `nowluma update 2.6.0`。源码部署则更新源码后运行 `nowluma start`。两种方式都沿用原来的卷。
 4. 不要用 `down -v` 升级。
 5. 彻底删除前确认备份；普通 `stop` 不删除数据。
 

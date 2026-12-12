@@ -61,7 +61,7 @@ pnpm --filter @nowluma/<package> test
 pnpm test:native
 ```
 
-缺少原生产物或目标平台时，在验证报告中标为 `NOT_RUN`。
+验证报告中列出测试平台、所用原生产物和各项结果，注明缺少的环境或文件。
 
 `pnpm dev` 会尝试连接本机真实 QQ；只在确实要进行真实运行测试时使用。日常开发优先用隔离 fake 或 Docker smoke。
 
@@ -118,7 +118,7 @@ pnpm release 2.5.0
 - 工作流先创建草稿，汇总并校验产物后才发布；失败的草稿保持私有。
 - `gates` 复用 CI 的 verify、Docker 启动/重建 smoke 与 Windows 检查。
 - 产物包括 Linux Lite 归档、Windows 更新归档、未签名 exe、镜像摘要与 `SHA256SUMS`。
-- 当前 Docker smoke 使用全新 HOME，验证进程发现、未确认账号不自动接入、桌面认证和重建持久化；真实 QQ 登录与 hook 接入是 NOT RUN。
+- Docker 测试在全新的 HOME 下启动五个 QQ，验证窗口切换、单独启停、异常恢复、账号接入确认、桌面认证和重建后的资料保留。
 - 真实账号接入、会话恢复和消息送达与产物检查和容器 smoke 分开记录。
 
 更细的版本、tag 与工作流步骤见 `docs/releasing.md`。
