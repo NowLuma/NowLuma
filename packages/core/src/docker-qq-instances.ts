@@ -1,148 +1,291 @@
 import { createLogger } from '@nowluma/common/logger';
-import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import type { QqWindow, StartedQq } from '@nowluma/common/qq-windows';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, readdirSync, rmSync, type Dirent } from 'node:fs';
-import path from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
-import { promisify } from 'node:util';
+import {
+    prepareQqEnvironment,
+    profileDirectory,
+    readProfile,
+    saveProfile,
+    type ProfileSettings,
+} from './docker-qq-profiles';
+import { focusQqWindow } from './docker-qq-windows';
 
 const log = createLogger('QQDesktop');
-const FIRST_EXTRA_SLOT = 2;
-const run = promisify(execFile);
+const RECOVERY_DELAYS = [2_000, 5_000, 15_000];
+const STABLE_RUN = 60_000;
 
-/** Cycle the windows on the managed container display in client-list order. */
-export async function switchDockerWindow(): Promise<void> {
-    const { stdout } = await run(
-        'xprop',
-        ['-root', '-notype', '_NET_CLIENT_LIST', '_NET_ACTIVE_WINDOW'],
-        { timeout: 3000 },
-    );
-    const [clients, focused] = stdout.split('\n');
-    const windows = clients?.match(/0x[0-9a-f]+/gi);
-
-    if (!windows?.length) {
-        return;
+export class QqInstanceError extends Error {
+    constructor(readonly code: 'QQ_NOT_FOUND' | 'QQ_STATE_CHANGED') {
+        super(code);
     }
-
-    const active = focused?.match(/0x[0-9a-f]+/i)?.[0];
-    const next = windows[(windows.indexOf(active ?? '') + 1) % windows.length]!;
-    await run('xdotool', ['windowactivate', '--sync', next], { timeout: 3000 });
 }
 
-/** Extra clients share the container desktop, but each owns its persisted HOME. */
-export function createDockerQqInstances(primaryHome: string) {
-    const profilesHome = path.join(primaryHome, 'qq-instances');
-    const running = new Map<number, { child: ChildProcess; closed: Promise<void> }>();
-    let pending: Promise<number> | undefined;
+type Runtime =
+    | { state: 'stopped' | 'failed' }
+    | { state: 'recovering'; timer: NodeJS.Timeout }
+    | { state: 'starting' | 'running' | 'stopping'; child: ChildProcess };
 
-    async function start(slot: number, restoring: boolean): Promise<number> {
-        const home = path.join(profilesHome, String(slot));
-        const config = path.join(home, '.config');
-        const qq = path.join(config, 'QQ');
-        mkdirSync(qq, { recursive: true, mode: 0o700 });
+/** One owner for the child, its retry timer and the operator's intent, including QQ 1. */
+class QqInstance {
+    private runtime: Runtime = { state: 'stopped' };
+    private settings?: ProfileSettings;
+    private crashes = 0;
+    private shuttingDown = false;
 
-        if (restoring) {
-            // No old QQ is running at container boot. Chromium's profile locks
-            // may still refer to the previous container's hostname and PID.
-            for (const name of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) {
-                rmSync(path.join(qq, name), { force: true });
+    constructor(
+        readonly id: number,
+        private readonly home: string,
+        private readonly changed: () => void,
+    ) {}
+
+    snapshot(): QqWindow {
+        return {
+            id: this.id,
+            label: this.settings?.label ?? '',
+            state: this.runtime.state,
+            pid: 'child' in this.runtime ? (this.runtime.child.pid ?? null) : null,
+        };
+    }
+
+    private transition(runtime: Runtime) {
+        this.runtime = runtime;
+        this.changed();
+    }
+
+    private update(patch: Partial<ProfileSettings>) {
+        const next = { ...(this.settings ?? readProfile(this.home)), ...patch };
+        saveProfile(this.home, next);
+        this.settings = next;
+    }
+
+    rename(label: string) {
+        this.update({ label });
+        this.changed();
+    }
+
+    async restore() {
+        try {
+            this.settings = readProfile(this.home);
+
+            if (this.settings.autoStart) {
+                await this.spawn();
             }
+        } catch (error) {
+            this.transition({ state: 'failed' });
+            log.warn('Could not restore QQ %d: %s', this.id, String(error));
+        }
+    }
+
+    async start() {
+        if (
+            this.shuttingDown ||
+            (this.runtime.state !== 'stopped' && this.runtime.state !== 'failed')
+        ) {
+            throw new QqInstanceError('QQ_STATE_CHANGED');
         }
 
-        const env: NodeJS.ProcessEnv = {
-            ...process.env,
-            HOME: home,
-            XDG_CONFIG_HOME: config,
-            XDG_DATA_HOME: path.join(home, '.local', 'share'),
-            XDG_CACHE_HOME: path.join(home, '.cache'),
-            XDG_STATE_HOME: path.join(home, '.local', 'state'),
-        };
-        delete env.NOWLUMA_WEBUI_BOOTSTRAP_PASSWORD;
-        const child = spawn('/opt/QQ/qq', ['--no-sandbox'], {
-            cwd: home,
-            env,
-            stdio: ['ignore', 'inherit', 'inherit'],
-        });
-        const closed = new Promise<void>((resolve) => {
-            child.once('close', (code, signal) => {
-                running.delete(slot);
-                log.info('QQ window %d exited (%s)', slot, signal ?? code);
-                resolve();
+        this.crashes = 0;
+
+        if (!this.settings?.autoStart) {
+            this.update({ autoStart: true });
+        }
+
+        return this.spawn();
+    }
+
+    private async spawn() {
+        try {
+            const child = spawn('/opt/QQ/qq', ['--no-sandbox'], {
+                cwd: this.home,
+                env: prepareQqEnvironment(this.home),
+                stdio: ['ignore', 'inherit', 'inherit'],
             });
-        });
-        running.set(slot, { child, closed });
-        child.on('error', (error) => log.warn('QQ window %d: %s', slot, error.message));
-        await once(child, 'spawn');
-        return child.pid!;
+            const started = Date.now();
+            child.once('close', (code, signal) => {
+                if ('child' in this.runtime && this.runtime.child === child) {
+                    this.onExit(code, signal, Date.now() - started);
+                }
+            });
+            child.on('error', (error) => log.warn('QQ %d: %s', this.id, error.message));
+            this.transition({ state: 'starting', child });
+            await once(child, 'spawn');
+
+            if (this.runtime.state === 'starting') {
+                this.transition({ state: 'running', child });
+            }
+
+            return { id: this.id, pid: child.pid! };
+        } catch (error) {
+            this.transition({ state: 'failed' });
+            throw error;
+        }
+    }
+
+    private onExit(code: number | null, signal: NodeJS.Signals | null, uptime: number) {
+        log.info('QQ %d exited (%s)', this.id, signal ?? code);
+
+        if (this.runtime.state === 'starting') {
+            this.transition({ state: 'failed' });
+            return;
+        }
+
+        if (this.shuttingDown || this.runtime.state === 'stopping') {
+            this.transition({ state: 'stopped' });
+            return;
+        }
+
+        if (code === 0) {
+            // Quit inside QQ is deliberate too. A service shutdown must not change this flag.
+            try {
+                this.update({ autoStart: false });
+                this.transition({ state: 'stopped' });
+            } catch (error) {
+                log.error('Could not save QQ %d exit: %s', this.id, String(error));
+                this.transition({ state: 'failed' });
+            }
+
+            return;
+        }
+
+        if (uptime >= STABLE_RUN) {
+            this.crashes = 0;
+        }
+
+        const delay = RECOVERY_DELAYS[this.crashes++];
+
+        if (delay === undefined) {
+            log.error('QQ %d repeatedly exited; automatic recovery paused', this.id);
+            this.transition({ state: 'failed' });
+            return;
+        }
+
+        const timer = setTimeout(() => {
+            void this.spawn().catch((error) =>
+                log.error('Could not restart QQ %d: %s', this.id, String(error)),
+            );
+        }, delay);
+        this.transition({ state: 'recovering', timer });
+    }
+
+    async stop(expectedPid: number | null) {
+        const current = this.runtime;
+
+        if (
+            (current.state !== 'running' && current.state !== 'recovering') ||
+            expectedPid !== this.snapshot().pid
+        ) {
+            throw new QqInstanceError('QQ_STATE_CHANGED');
+        }
+
+        // Commit the stop before signalling, so a concurrent container restart respects it.
+        this.update({ autoStart: false });
+        await this.terminate();
+    }
+
+    shutdown() {
+        this.shuttingDown = true;
+        return this.terminate();
+    }
+
+    private async terminate() {
+        const current = this.runtime;
+
+        if (current.state === 'recovering') {
+            clearTimeout(current.timer);
+            this.transition({ state: 'stopped' });
+        } else if ('child' in current) {
+            const { child } = current;
+
+            if (current.state === 'stopping') {
+                await once(child, 'close');
+                return;
+            }
+
+            this.transition({ state: 'stopping', child });
+            const closed = once(child, 'close');
+            child.kill('SIGTERM');
+            const force = setTimeout(() => child.kill('SIGKILL'), 4_000);
+
+            try {
+                await closed;
+            } finally {
+                clearTimeout(force);
+            }
+        }
+    }
+
+    async focus(active: () => boolean) {
+        const current = this.runtime;
+        return (
+            current.state === 'running' &&
+            focusQqWindow(current.child.pid!, () => this.runtime === current && active())
+        );
+    }
+}
+
+export interface QqWindowControls {
+    list(): QqWindow[];
+    launch(): Promise<StartedQq>;
+    start(id: number): Promise<StartedQq>;
+    stop(id: number, pid: number | null): Promise<void>;
+    rename(id: number, label: string): void;
+    focus(id: number, active: () => boolean): Promise<boolean>;
+}
+
+interface DockerQqInstances extends QqWindowControls {
+    restore(): Promise<void>;
+    shutdown(): Promise<void>;
+}
+
+export function createDockerQqInstances(
+    primaryHome: string,
+    changed: () => void,
+): DockerQqInstances {
+    const directory = profileDirectory(primaryHome);
+    const clients = new Map<number, QqInstance>();
+    let closing = false;
+
+    function get(id: number) {
+        const client = clients.get(id);
+
+        if (!client) {
+            throw new QqInstanceError('QQ_NOT_FOUND');
+        }
+
+        if (closing) {
+            throw new QqInstanceError('QQ_STATE_CHANGED');
+        }
+
+        return client;
     }
 
     return {
         async restore() {
-            let profiles: Dirent[];
-
-            try {
-                profiles = readdirSync(profilesHome, { withFileTypes: true });
-            } catch (error) {
-                if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-                    log.warn('Could not read QQ profiles: %s', String(error));
-                }
-
-                return;
-            }
-
-            const slots: number[] = [];
-
-            for (const profile of profiles) {
-                const slot = Number(profile.name);
-
-                if (
-                    profile.isDirectory() &&
-                    Number.isSafeInteger(slot) &&
-                    slot >= FIRST_EXTRA_SLOT &&
-                    String(slot) === profile.name
-                ) {
-                    slots.push(slot);
-                }
-            }
-
-            for (const slot of slots.sort((a, b) => a - b)) {
-                try {
-                    await start(slot, true);
-                } catch (error) {
-                    log.warn('Could not reopen QQ window %d: %s', slot, String(error));
-                }
+            for (const [id, home] of directory.homes) {
+                const client = new QqInstance(id, home, changed);
+                clients.set(id, client);
+                await client.restore();
             }
         },
-        launch(): Promise<number> {
-            if (pending) {
-                return pending;
+        list: () => Array.from(clients.values(), (client) => client.snapshot()),
+        async launch() {
+            if (closing) {
+                throw new QqInstanceError('QQ_STATE_CHANGED');
             }
 
-            let slot = FIRST_EXTRA_SLOT;
-
-            while (running.has(slot)) {
-                slot++;
-            }
-
-            pending = start(slot, false).finally(() => {
-                pending = undefined;
-            });
-            return pending;
+            const { id, home } = directory.allocate();
+            const client = new QqInstance(id, home, changed);
+            clients.set(id, client);
+            return client.start();
         },
-        async stop() {
-            if (!running.size) {
-                return;
-            }
-
-            const exits = [...running.values()].map(({ child, closed }) => {
-                child.kill('SIGTERM');
-                return closed;
-            });
-            await Promise.race([Promise.all(exits), delay(4_000, undefined, { ref: false })]);
-
-            for (const { child } of running.values()) {
-                child.kill('SIGKILL');
-            }
+        start: (id: number) => get(id).start(),
+        stop: (id: number, pid: number | null) => get(id).stop(pid),
+        rename: (id: number, label: string) => get(id).rename(label),
+        focus: async (id, active) => clients.get(id)?.focus(active) ?? false,
+        async shutdown() {
+            closing = true;
+            await Promise.all(Array.from(clients.values(), (client) => client.shutdown()));
         },
     };
 }

@@ -1,5 +1,6 @@
 import { WebSocketServer, type WebSocket } from '@nowluma/websocket';
 import { createLogger } from '@nowluma/common/logger';
+import { positiveId } from '@nowluma/common/qq-windows';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Socket } from 'node:net';
@@ -52,6 +53,7 @@ export function desktopOriginAllowed(
 export interface DesktopOptions {
     enabled: boolean;
     switchWindow?: () => Promise<void>;
+    focusWindow?: (id: number, active: () => boolean) => Promise<boolean>;
     sessionAllowed: (token: string) => boolean;
     passwordFile?: string;
     staticRoot?: string;
@@ -113,6 +115,22 @@ export function createDesktopGateway(app: Hono, config: DesktopOptions) {
             }
 
             try {
+                const target = c.req.query('instance');
+
+                if (target !== undefined) {
+                    const id = Number(target);
+
+                    if (!positiveId(id) || String(id) !== target || !config.focusWindow) {
+                        return c.text('Invalid window', 400);
+                    }
+
+                    const focused = await config.focusWindow(
+                        id,
+                        () => !c.req.raw.signal.aborted && authorize(c),
+                    );
+                    return focused ? c.body(null, 204) : c.text('Window unavailable', 409);
+                }
+
                 await (switching ??= switchWindow().finally(() => {
                     switching = undefined;
                 }));

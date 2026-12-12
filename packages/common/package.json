@@ -8,6 +8,10 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
+    "./qq-windows": {
+      "types": "./src/qq-windows.ts",
+      "default": "./src/qq-windows.ts"
+    },
     "./desktop-url": {
       "types": "./src/desktop-url.ts",
       "default": "./src/desktop-url.ts"

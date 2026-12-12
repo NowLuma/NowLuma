@@ -5,7 +5,7 @@ import { actionErrorMessage, useActionFeedback } from '@/contexts/ActionFeedback
 import { useT } from '@/i18n';
 import { ApiError, useApi } from '@/lib/api';
 
-export function LaunchQqButton({ refresh }: { refresh: () => void }) {
+export function LaunchQqButton({ onLaunch }: { onLaunch: (id: number) => void }) {
     const api = useApi();
     const t = useT();
     const { runAction } = useActionFeedback();
@@ -21,11 +21,10 @@ export function LaunchQqButton({ refresh }: { refresh: () => void }) {
         setBusy(true);
 
         try {
-            await runAction(
+            const { id } = await runAction(
                 {
                     title: t('正在启动 QQ', 'Starting QQ'),
                     successTitle: t('新 QQ 已启动', 'Another QQ started'),
-                    successDetail: t('打开 QQ 桌面继续。', 'Continue in the QQ desktop.'),
                     errorTitle: t('启动 QQ 失败', 'Could not start QQ'),
                     errorDetail: (error) => {
                         if (error instanceof ApiError) {
@@ -45,7 +44,7 @@ export function LaunchQqButton({ refresh }: { refresh: () => void }) {
                 },
                 () => api.processes.launch(),
             );
-            refresh();
+            onLaunch(id);
         } catch {
             // Action feedback owns the launch result.
         } finally {

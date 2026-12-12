@@ -132,10 +132,12 @@ A reverse proxy must preserve `/desktop/`, the real Host, WebSocket upgrade head
 ## Run multiple QQ accounts
 
 1. On the console's **QQ sessions** page, click **Open another QQ**.
-2. Click **Open QQ desktop** and scan the code in the new window.
-3. Return to **QQ sessions**, select the process by QQ number, and attach it.
+2. Click **Open window** in the new row and scan the code to sign in. Use the pencil icon to name the window, for example “Support” or “Testing”.
+3. Return to **QQ sessions**, select the process by QQ number, and attach it. Set up [bot connections](qq-connection.md#bot-connections-for-multiple-accounts) for each account.
 
-Open as many QQ clients as your server can run. Use **Switch window** in the desktop toolbar to cycle through them. Click **Open another QQ** to reopen a client after it exits. Restarting the container reopens QQ clients with their saved profiles. See [Bot connections for multiple accounts](qq-connection.md#bot-connections-for-multiple-accounts) to set up each account.
+**Open another QQ** always creates a new profile. To return to an existing one, use **Open window** if it’s running or **Start again** if it’s stopped. **Switch window** in the desktop toolbar cycles through the windows.
+
+Open as many clients as your server can run. Each can be stopped independently. Restarting or recreating the container restores only the clients you left running. If a client crashes, it restarts automatically. After repeated failures, click **Retry**.
 
 ## Upgrade and removal
 

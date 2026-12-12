@@ -62,12 +62,6 @@ async function main() {
     log.info('Nowluma starting');
     logRuntimeIntegrity(await getRuntimeIntegrity());
 
-    const qqInstances =
-        process.platform === 'linux' && process.env.NOWLUMA_DOCKER_QQ_LAUNCH === '1'
-            ? createDockerQqInstances(homedir())
-            : undefined;
-    await qqInstances?.restore();
-
     // One-shot: lift a legacy per-UIN musicSignUrl into the global store before
     // any session (and thus any per-UIN config rewrite) can drop it.
     migrateGlobalSettings();
@@ -86,6 +80,11 @@ async function main() {
     // `processes` / `qq-list` / `connections` invalidations into a bus the
     // /api/state/stream SSE handler subscribes to (no REST polling required).
     const stateWiring = createStateWiring(bridgeManager);
+    const qqInstances =
+        process.platform === 'linux' && process.env.NOWLUMA_DOCKER_QQ_LAUNCH === '1'
+            ? createDockerQqInstances(homedir(), stateWiring.onSessionsChanged)
+            : undefined;
+    await qqInstances?.restore();
     const kernelPolicy = new KernelPolicyStore();
     const hookManager = new HookManager({
         authorizeAccount: async (uin) => kernelPolicy.authorize(uin),
@@ -131,7 +130,7 @@ async function main() {
                     stateBus: stateWiring.bus,
                     updateRoot,
                     kernelPolicy,
-                    launchQq: qqInstances?.launch,
+                    qqWindows: qqInstances,
                     restart: () => {
                         void shutdown('update', RESTART_EXIT_CODE);
                     },
@@ -221,9 +220,7 @@ async function main() {
             );
         }
 
-        if (qqInstances) {
-            await qqInstances.stop();
-        }
+        await qqInstances?.shutdown();
 
         await closeLogger();
         process.exit(exitCode);

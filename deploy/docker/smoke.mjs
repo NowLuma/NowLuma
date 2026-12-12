@@ -270,31 +270,67 @@ function checkFreshProfile(list) {
   );
   assert.equal(extra, '', 'a fresh volume must not contain extra QQ profiles');
 }
-async function exitExtraAndRelaunch(pids) {
-  const extraPid = pids[1];
-  // Check that a freed slot is reused without disturbing the other clients.
-  docker('exec', '--user', '1000:1000', name, 'kill', '-TERM', String(extraPid));
-  await waitForProcessExit(extraPid);
-  const remaining = pids.toSpliced(1, 1);
-  assert.deepEqual(await waitForHomes(profileHomes.toSpliced(1, 1)), remaining);
-  assert.equal(
-    docker('inspect', '--format', '{{.State.Running}}', name),
-    'true',
-    'the container must keep running without the extra QQ',
-  );
-  assert.equal((await api('/api/system')).deployment.canLaunchQq, true);
-  await waitForMappedWindows(remaining);
+const windowsPath = '/api/processes/instances';
+async function stopWindow(id, pid) {
+  assert.equal((await api(`${windowsPath}/${id}/stop`, { pid })).success, true);
+  await waitForProcessExit(pid);
+}
+async function checkWindowLifecycle(pids) {
+  const [primary, extra] = pids;
+  const label = 'Work · 客服';
+  await api(`${windowsPath}/1/rename`, { label });
+  const stale = await fetch(`${base}${windowsPath}/1/stop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Nowluma-Token': token },
+    body: JSON.stringify({ pid: extra }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(stale.status, 409);
+  assert.deepEqual(await waitForHomes(profileHomes), pids);
+
+  // A crash replaces only the affected child. Wait for both discovery and a real window.
+  docker('exec', '--user', '1000:1000', name, 'kill', '-KILL', String(extra));
+  await waitForProcessExit(extra);
+  const recovered = await waitForHomes(profileHomes);
+  assert.notEqual(recovered[1], extra);
+  assert.deepEqual(recovered.with(1, extra), pids);
+  await waitForMappedWindows(recovered);
   checkMarkers();
 
-  const relaunched = await launchQq();
-  assert.equal(relaunched.status, 202);
-  assert.equal(typeof relaunched.body.pid, 'number');
-  assert.notEqual(relaunched.body.pid, extraPid, 'a second launch must spawn a new QQ');
-  const reopened = pids.with(1, relaunched.body.pid);
-  assert.deepEqual(await waitForHomes(profileHomes), reopened, 'reopening must reuse slot 2');
-  await waitForMappedWindows(reopened);
+  await stopWindow(1, primary);
+  assert.deepEqual(await waitForHomes(profileHomes.slice(1)), recovered.slice(1));
+  docker('exec', '--user', '1000:1000', name, 'node', '/usr/local/lib/nowluma-healthcheck.cjs');
+  const fresh = await launchQq();
+  assert.equal(fresh.status, 202);
+  assert.equal(fresh.body.id, 6, 'creating a profile must not reuse the stopped primary');
+  assert.deepEqual(await waitForHomes([...profileHomes.slice(1), `${profilesHome}/6`]), [
+    ...recovered.slice(1),
+    fresh.body.pid,
+  ]);
+  await waitForMappedWindows([fresh.body.pid]);
+  await stopWindow(6, fresh.body.pid);
+  const reopened = await api(`${windowsPath}/1/start`, {});
+  assert.equal(reopened.id, 1);
+  assert.notEqual(reopened.pid, primary);
+  assert.deepEqual(await waitForHomes(profileHomes), recovered.with(0, reopened.pid));
+  await waitForMappedWindows([reopened.pid]);
+  checkMarkers();
+  await stopWindow(1, reopened.pid);
+}
+
+async function checkRestoredWindows() {
+  const pids = await waitForHomes(profileHomes.slice(1));
+  await waitForMappedWindows(pids);
+  const { instances } = await api(windowsPath);
+  assert.deepEqual(instances[0], { id: 1, label: 'Work · 客服', state: 'stopped', pid: null });
+  assert.deepEqual(
+    instances.slice(1, 5).map(({ pid }) => pid),
+    pids,
+  );
+  assert.deepEqual(instances[5], { id: 6, label: '', state: 'stopped', pid: null });
   checkMarkers();
 }
+
 async function launchAdditionalClients(primaryPid) {
   const pids = [primaryPid];
   for (const home of profileHomes.slice(1)) {
@@ -397,6 +433,14 @@ async function checkWindowSwitch(pids) {
     seen.add(focused.pid);
   }
   assert.deepEqual(seen, new Set(pids), 'the desktop action can focus every QQ client');
+  const target = focused.pid === pids[0] ? 2 : 1;
+  const response = await fetch(`${base}/desktop/switch-window?instance=${target}`, {
+    method: 'POST',
+    headers: { Cookie: desktopCookie, Origin: base },
+    signal: AbortSignal.timeout(15_000),
+  });
+  assert.equal(response.status, 204);
+  await waitForFocus([pids[target - 1]], focused.id);
 }
 async function checkDesktopAndKernelGate({ fresh = false } = {}) {
   const system = await api('/api/system');
@@ -458,15 +502,14 @@ try {
   const pids = await launchAdditionalClients(primaryPid);
   writeMarkers();
   const machineIdHash = docker('exec', name, 'sha256sum', `${primaryHome}/.machine-id`);
-  await exitExtraAndRelaunch(pids);
+  await checkWindowLifecycle(pids);
 
   stop();
   docker('start', name);
   await waitHealthy();
   await login();
   await checkDesktopAndKernelGate();
-  await waitForMappedWindows(await waitForHomes(profileHomes));
-  checkMarkers();
+  await checkRestoredWindows();
   assert.equal(docker('exec', name, 'sha256sum', `${primaryHome}/.machine-id`), machineIdHash);
   stop();
   docker('rm', name);
@@ -474,13 +517,16 @@ try {
   await waitHealthy();
   await login();
   await checkDesktopAndKernelGate();
-  await waitForMappedWindows(await waitForHomes(profileHomes));
-  checkMarkers();
+  await checkRestoredWindows();
   assert.equal(docker('exec', name, 'sha256sum', `${primaryHome}/.machine-id`), machineIdHash);
   assert.equal((await api('/api/system/settings')).settings.vncPort, 6123);
+  const primaryAgain = await api(`${windowsPath}/1/start`, {});
+  assert.equal((await waitForHomes(profileHomes))[0], primaryAgain.pid);
+  await waitForMappedWindows([primaryAgain.pid]);
+  checkMarkers();
   stop();
   console.log(
-    'PASS: image startup, single fresh profile, admin-only QQ launch, five mapped QQ clients and remote focus switching, profile reuse after exit, graceful stop, account kernel gate, authenticated same-origin desktop, config, all five profiles and machine ID across restart/recreation.',
+    'PASS: five mapped QQ clients, direct and cyclic focus, crash recovery, stale-stop rejection, primary stop and reopen, fresh allocation, labels and stopped profiles across restart/recreation, persistent HOME and machine ID, desktop auth and kernel gate.',
   );
 } catch (error) {
   console.error(error.message);

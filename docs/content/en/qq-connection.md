@@ -18,7 +18,8 @@ Open `QQ 会话` (`/processes`) to find running clients, attach the selected acc
 
 | Area         | Content                                                                               |
 | ------------ | ------------------------------------------------------------------------------------- |
-| Header       | **Refresh**; **Open another QQ** and **Open QQ desktop** in Docker                    |
+| Header       | **Refresh**; **Open QQ desktop** in Docker                                            |
+| QQ windows   | In Docker: **Open another QQ**, rename, open, stop or start an existing window again |
 | Sort         | `PID`, `名称`, `状态`; hidden when there is only one process                          |
 | Process list | Avatar or placeholder, name, state badge, `PID … · QQ …`, path and error              |
 | Detail       | Process, account, attach state, session connection, optional path/error               |
@@ -117,7 +118,9 @@ Use your console session to enter; no separate VNC password is needed. See [Desk
 
 ### Bot connections for multiple accounts
 
-On Docker, [open multiple QQ clients on the same desktop](install-docker.md#run-multiple-qq-accounts). Attach each by its QQ number, then select each account separately in **Bot connections**. Give each HTTP or WebSocket listener a different port and publish the ports in Compose as needed.
+On Docker, [open multiple QQ clients on the same desktop](install-docker.md#run-multiple-qq-accounts). Use **Open window** to jump to a specific QQ or **Switch window** to cycle through them. **Stop** quits that client. **Unload** in the process details disconnects NowLuma while QQ stays open.
+
+Attach each by its QQ number, then select each account separately in **Bot connections**. Give each HTTP or WebSocket listener a different port and publish the ports in Compose as needed.
 
 ## Save and restart
 
