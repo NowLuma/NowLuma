@@ -545,6 +545,23 @@
             ]
         },
         {
+            "id": "process-launch-qq",
+            "group": "QQ 会话",
+            "labels": [
+                "新开 QQ",
+                "打开窗口",
+                "重命名",
+                "停止",
+                "重新启动",
+                "切换窗口"
+            ],
+            "status": "implemented",
+            "pages": [
+                "qq-connection.md",
+                "install-docker.md"
+            ]
+        },
+        {
             "id": "process-empty-and-errors",
             "group": "QQ 会话",
             "labels": [
@@ -1648,7 +1665,7 @@
                 "nowluma logs",
                 "nowluma doctor",
                 "nowluma pull",
-                "nowluma update 2.5.1"
+                "nowluma update 2.6.0"
             ],
             "status": "unverified",
             "pages": [

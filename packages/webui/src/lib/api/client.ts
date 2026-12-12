@@ -29,6 +29,8 @@ import type {
     UpdateSourceSaveResult,
 } from '@/types';
 import type { PasswordRule } from '@/components/pages/change-password-form';
+import type { QqWindow, StartedQq } from '@nowluma/common/qq-windows';
+import { readQqWindows, readStartedQq, requireQqSuccess } from './qq-windows';
 import { normalizeOneBotConfig } from '@/lib/onebot-config';
 import {
     type AgreementsPayload,
@@ -128,10 +130,29 @@ class HttpApiClient implements ApiClient {
         this.currentToken = this.tokenStore.load();
         this.onUnauthorized = opts.onUnauthorized;
 
+        const windows = '/api/processes/instances';
         this.processes = {
             list: (signal) =>
                 this.getJson<{ list: HookProcessInfo[] }>('/api/processes', signal).then(
                     (d) => d.list ?? [],
+                ),
+            windows: (signal) =>
+                this.getJson<{ instances: QqWindow[] }>(windows, signal).then(readQqWindows),
+            launch: (signal) =>
+                this.postJson<StartedQq>('/api/processes/launch', undefined, signal).then(
+                    readStartedQq,
+                ),
+            startWindow: (id) =>
+                this.postJson<StartedQq>(`${windows}/${id}/start`).then((result) =>
+                    readStartedQq(result, id),
+                ),
+            stopWindow: (id, pid) =>
+                this.postJson<{ success: boolean }>(`${windows}/${id}/stop`, { pid }).then(
+                    requireQqSuccess,
+                ),
+            renameWindow: (id, label) =>
+                this.postJson<{ success: boolean }>(`${windows}/${id}/rename`, { label }).then(
+                    requireQqSuccess,
                 ),
             load: (pid, signal) =>
                 this.postJson<ProcessActionResult>(`/api/processes/${pid}/load`, undefined, signal),

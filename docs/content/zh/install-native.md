@@ -27,7 +27,7 @@ Linux Lite 完全在终端安装，不需要浏览器或手动下载；Windows �
 ```bash
 (
   set -euo pipefail
-  version=2.5.1
+  version=2.6.0
   archive="Nowluma-v$version-linux-x64-lite.tar.gz"
   base="https://github.com/NowLuma/NowLuma/releases/download/v$version"
   mkdir -m 700 -- "$HOME/Nowluma-$version"
@@ -41,7 +41,7 @@ Linux Lite 完全在终端安装，不需要浏览器或手动下载；Windows �
 ```
 
 - 校验失败时不要解压或运行；重新下载后再试。没有 `sha256sum` 的发行版可用 `shasum -a 256 -c`。
-- 镜像站可以转发发行包，但安装与升级的校验值必须能从官方 GitHub 发行页的 `SHA256SUMS`（或官方发行元数据）获得；只信镜像自己提供的校验值不足以证明来源。
+- 从镜像站下载时，请使用官方 GitHub 发行页的 `SHA256SUMS` 校验安装包。
 - 不要在原安装目录上就地解压覆盖。升级时先停止旧实例，再把 `config/`、`data/`、`logs/` 复制到新目录；QQ 数据仍留在 QQ 自己的目录。
 - 启动器也可使用同目录的可执行 `node`；完整发行包的 Node 基线以 `check-node-version.cjs` 为准。
 

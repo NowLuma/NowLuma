@@ -1,5 +1,6 @@
 import { WebSocketServer, type WebSocket } from '@nowluma/websocket';
 import { createLogger } from '@nowluma/common/logger';
+import { positiveId } from '@nowluma/common/qq-windows';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Socket } from 'node:net';
@@ -9,7 +10,7 @@ import type { Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { parse } from 'hono/utils/cookie';
 import { connectAuthenticatedVnc, RFB_VERSION } from './desktop-rfb';
-import { DESKTOP_CLIENT, DESKTOP_HTML, DESKTOP_STYLE } from './desktop-page';
+import { DESKTOP_CLIENT, DESKTOP_STYLE, desktopHtml } from './desktop-page';
 
 const log = createLogger('Desktop');
 const COOKIE = 'nowluma_desktop_session';
@@ -51,6 +52,8 @@ export function desktopOriginAllowed(
 
 export interface DesktopOptions {
     enabled: boolean;
+    switchWindow?: () => Promise<void>;
+    focusWindow?: (id: number, active: () => boolean) => Promise<boolean>;
     sessionAllowed: (token: string) => boolean;
     passwordFile?: string;
     staticRoot?: string;
@@ -61,6 +64,9 @@ export interface DesktopOptions {
 export function createDesktopGateway(app: Hono, config: DesktopOptions) {
     const root = config.staticRoot ?? '/usr/share/novnc';
     const passwordFile = config.passwordFile ?? path.join(process.env.HOME ?? '', '.vnc/password');
+    const { switchWindow } = config;
+    const html = desktopHtml(switchWindow !== undefined);
+    let switching: Promise<void> | undefined;
     const wss = new WebSocketServer({
         noServer: true,
         maxPayload: 1024 * 1024,
@@ -99,8 +105,43 @@ export function createDesktopGateway(app: Hono, config: DesktopOptions) {
             'Content-Security-Policy',
             "default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'",
         );
-        return c.html(DESKTOP_HTML);
+        return c.html(html);
     });
+
+    if (switchWindow) {
+        app.post('/desktop/switch-window', async (c) => {
+            if (!desktopOriginAllowed(c.req.header('origin'), c.req.header('host'))) {
+                return c.text('Forbidden', 403);
+            }
+
+            try {
+                const target = c.req.query('instance');
+
+                if (target !== undefined) {
+                    const id = Number(target);
+
+                    if (!positiveId(id) || String(id) !== target || !config.focusWindow) {
+                        return c.text('Invalid window', 400);
+                    }
+
+                    const focused = await config.focusWindow(
+                        id,
+                        () => !c.req.raw.signal.aborted && authorize(c),
+                    );
+                    return focused ? c.body(null, 204) : c.text('Window unavailable', 409);
+                }
+
+                await (switching ??= switchWindow().finally(() => {
+                    switching = undefined;
+                }));
+                return c.body(null, 204);
+            } catch (error) {
+                log.warn('Could not switch desktop window: %s', String(error));
+                return c.text('Could not switch desktop window', 500);
+            }
+        });
+    }
+
     app.get('/desktop/client.js', (c) =>
         c.body(DESKTOP_CLIENT, 200, { 'Content-Type': 'text/javascript; charset=utf-8' }),
     );

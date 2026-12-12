@@ -1,6 +1,5 @@
 'use strict';
 
-const fs = require('node:fs');
 const net = require('node:net');
 
 function checkPort(port) {
@@ -14,9 +13,7 @@ function checkPort(port) {
 }
 
 async function check() {
-  const pid = fs.readFileSync('/tmp/nowluma-runtime/qq.pid', 'utf8').trim();
-  if (!/^\d+$/.test(pid) || Number(pid) <= 0) throw new Error('invalid QQ PID');
-  process.kill(Number(pid), 0);
+  // A desktop with every QQ deliberately stopped is still ready to launch one.
   await checkPort(5900);
   const response = await fetch('http://127.0.0.1:5099/robots.txt', {
     signal: AbortSignal.timeout(3000),

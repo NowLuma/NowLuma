@@ -109,6 +109,47 @@ describe('authenticated desktop gateway', () => {
         expect((await app.request('/clear')).headers.get('set-cookie')).toContain('Max-Age=0');
     });
 
+    it('switches a window only for an active console session with a matching browser origin', async () => {
+        const app = new Hono();
+        let switches = 0;
+        const targets: number[] = [];
+        const gateway = createDesktopGateway(app, {
+            enabled: true,
+            sessionAllowed: (value) => value === token,
+            switchWindow: async () => {
+                switches++;
+            },
+            focusWindow: async (id, active) => {
+                targets.push(id);
+                return active() && id === 2;
+            },
+        });
+        const requestSwitch = (headers: Record<string, string>, query = '') =>
+            app.request(`/desktop/switch-window${query}`, {
+                method: 'POST',
+                headers: { host: 'localhost', ...headers },
+            });
+
+        try {
+            expect((await requestSwitch({ origin: 'http://localhost' })).status).toBe(401);
+            expect((await requestSwitch({ cookie })).status).toBe(403);
+            expect(
+                (await requestSwitch({ cookie, origin: 'https://elsewhere.example' })).status,
+            ).toBe(403);
+            expect(switches).toBe(0);
+            expect((await requestSwitch({ cookie, origin: 'http://localhost' })).status).toBe(204);
+            const headers = { cookie, origin: 'http://localhost' };
+            expect((await requestSwitch({ cookie }, '?instance=2')).status).toBe(403);
+            expect((await requestSwitch(headers, '?instance=0')).status).toBe(400);
+            expect((await requestSwitch(headers, '?instance=2')).status).toBe(204);
+            expect((await requestSwitch(headers, '?instance=3')).status).toBe(409);
+            expect(targets).toEqual([2, 3]);
+            expect(switches).toBe(1);
+        } finally {
+            gateway.stop();
+        }
+    });
+
     it('authenticates the private VNC server, forwards binary data and closes when the console session is revoked', async () => {
         const temporary = mkdtempSync(path.join(os.tmpdir(), 'nowluma-desktop-live-'));
         const passwordFile = path.join(temporary, 'password');
@@ -212,13 +253,13 @@ describe('authenticated desktop gateway', () => {
             expect(await closed).toBe(1008);
             // shortcut: the existing Windows transport can reset after a valid close frame; remove when its close handshake is fixed.
             expect(
-                socketErrors.every(
+                socketErrors.filter(
                     (error) =>
-                        process.platform === 'win32' &&
-                        'code' in error &&
-                        error.code === 'ECONNRESET',
+                        process.platform !== 'win32' ||
+                        !('code' in error) ||
+                        error.code !== 'ECONNRESET',
                 ),
-            ).toBe(true);
+            ).toEqual([]);
             expect((await app.request('/desktop/', { headers: { cookie } })).status).toBe(401);
         } finally {
             ws?.terminate();

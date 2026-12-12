@@ -1,13 +1,17 @@
 {
   "license": "GPL-3.0-only",
   "name": "@nowluma/common",
-  "version": "2.5.1",
+  "version": "2.6.0",
   "private": true,
   "type": "module",
   "description": "Nowluma shared infrastructure — leaf-package utilities with zero business dependencies. Logger / hex codec / log file transport / log line summariser / packet sender wire-protocol types / runtime config loader. Consumed by @nowluma/protocol, @nowluma/core, and @nowluma/onebot. Per-file subpath exports keep import sites unambiguous and let the bundler tree-shake aggressively (importing `@nowluma/common/hex` doesn't pull in `node:fs` from the logger transport).",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
+    "./qq-windows": {
+      "types": "./src/qq-windows.ts",
+      "default": "./src/qq-windows.ts"
+    },
     "./desktop-url": {
       "types": "./src/desktop-url.ts",
       "default": "./src/desktop-url.ts"

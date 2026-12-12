@@ -16,6 +16,7 @@ import {
 } from '@nowluma/onebot/message-store-migration-worker';
 import { workerData } from 'node:worker_threads';
 import path from 'node:path';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { KernelPolicyStore } from './kernel-policy';
 import { BridgeManager } from './bridge/manager';
@@ -24,6 +25,7 @@ import { createStateWiring } from './webui/state-wiring';
 import { initWebUI } from './webui/server';
 import { bindSystemFaceCatalog } from './sys-face-catalog';
 import { logRuntimeIntegrity } from './runtime-integrity-log';
+import { createDockerQqInstances } from './docker-qq-instances';
 import { RESTART_EXIT_CODE, runApplication } from './update/startup';
 
 const log = createLogger('App');
@@ -78,6 +80,11 @@ async function main() {
     // `processes` / `qq-list` / `connections` invalidations into a bus the
     // /api/state/stream SSE handler subscribes to (no REST polling required).
     const stateWiring = createStateWiring(bridgeManager);
+    const qqInstances =
+        process.platform === 'linux' && process.env.NOWLUMA_DOCKER_QQ_LAUNCH === '1'
+            ? createDockerQqInstances(homedir(), stateWiring.onSessionsChanged)
+            : undefined;
+    await qqInstances?.restore();
     const kernelPolicy = new KernelPolicyStore();
     const hookManager = new HookManager({
         authorizeAccount: async (uin) => kernelPolicy.authorize(uin),
@@ -123,6 +130,7 @@ async function main() {
                     stateBus: stateWiring.bus,
                     updateRoot,
                     kernelPolicy,
+                    qqWindows: qqInstances,
                     restart: () => {
                         void shutdown('update', RESTART_EXIT_CODE);
                     },
@@ -211,6 +219,8 @@ async function main() {
                 error instanceof Error ? (error.stack ?? error.message) : String(error),
             );
         }
+
+        await qqInstances?.shutdown();
 
         await closeLogger();
         process.exit(exitCode);

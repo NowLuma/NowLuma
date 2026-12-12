@@ -33,6 +33,7 @@ import type {
     UpdateSourceSaveResult,
 } from '@/types';
 import type { PasswordRule } from '@/components/pages/change-password-form';
+import type { QqWindow, StartedQq } from '@nowluma/common/qq-windows';
 
 export class ApiError extends Error {
     status: number;
@@ -238,6 +239,11 @@ export interface ApiClient {
     // ---- hook processes ----
     processes: {
         list(signal?: AbortSignal): Promise<HookProcessInfo[]>;
+        windows(signal?: AbortSignal): Promise<QqWindow[]>;
+        launch(signal?: AbortSignal): Promise<StartedQq>;
+        startWindow(id: number): Promise<StartedQq>;
+        stopWindow(id: number, pid: number | null): Promise<void>;
+        renameWindow(id: number, label: string): Promise<void>;
         load(pid: number, signal?: AbortSignal): Promise<ProcessActionResult>;
         unload(pid: number, signal?: AbortSignal): Promise<ProcessActionResult>;
         refresh(pid: number, signal?: AbortSignal): Promise<ProcessActionResult>;

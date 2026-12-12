@@ -29,7 +29,7 @@ bash <(curl -qfsSL --proto =https https://nowluma.github.io/NowLuma/install.sh |
 
 先选语言，再选择安装目录（默认 `$HOME/Nowluma`）。向导会检查 Docker 与 Compose v2，缺少时可在确认后运行官方安装脚本或第三方 LinuxMirrors；已有 Docker 与镜像源设置保持不变。安装向导本身不需要 root shell；只有安装或访问 Docker 的命令会按提示使用 sudo。
 
-无需选择版本：首次安装把 `wsxyt/nowluma:latest` 解析为固定镜像摘要并写入 `deploy/.env`，重跑不会自动切换。`wsxyt/nowluma` 的拉取使用 Docker daemon 已配置的镜像源。需要指定版本时，在命令末尾加 `--version 2.5.1` 这样的版本标签，标签见 [Docker Hub](https://hub.docker.com/r/wsxyt/nowluma/tags)。
+首次安装默认拉取 `wsxyt/nowluma:latest`，使用 Docker 已配置的镜像源。向导将实际镜像摘要写入 `deploy/.env`，重跑时沿用原版本。要安装指定版本，在命令末尾加 `--version 2.6.0`，可选标签见 [Docker Hub](https://hub.docker.com/r/wsxyt/nowluma/tags)。
 
 向导中的设置与默认值：
 
@@ -86,7 +86,7 @@ nowluma
 | `nowluma logs`    | 跟踪容器日志                                                            |
 | `nowluma doctor`  | 检查容器、进程、端口与目录                                              |
 | `nowluma pull`    | 只拉取 `deploy/.env` 中已保存的镜像                                     |
-| `nowluma update`  | 重新应用已保存的镜像；`nowluma update 2.5.1` 拉取并切换到显式指定版本   |
+| `nowluma update`  | 重新应用已保存的镜像；`nowluma update 2.6.0` 拉取并切换到指定版本 |
 
 `nowluma` 按当前用户的部署注册表找到安装目录，可以在任意目录执行。旧安装（例如没有新 CLI 的 rc.2 部署）继续使用 `bash deploy/manage.sh start`（同样支持 `stop`、`restart`、`logs`、`doctor`、`pull`、`update`）；重跑安装命令并选择原安装目录后可获得 `nowluma`，已有 `.env` 与数据卷保持不变。
 
@@ -115,25 +115,35 @@ Compose 项目名固定为 `nowluma`，卷名不随源码目录变化：
 | `nowluma_logs`    | `/app/logs`     | 运行日志                                       |
 | `nowluma_qq-home` | `/home/nowluma` | QQ 完整用户环境、自动登录设置、凭据与机器 ID   |
 
-QQ 与程序固定以 UID/GID 1000 运行，共用 HOME 和 XDG 环境。机器 ID 在 HOME 中生成并在容器重建后复用；XDG 运行目录是临时 `/tmp/nowluma-runtime`，不要持久化陈旧的进程锁或套接字。
+程序和所有 QQ 客户端固定以 UID/GID 1000 运行。首个 QQ 继续使用 `/home/nowluma`；新增窗口的数据各自保存在 `nowluma_qq-home` 卷内。容器重建后复用机器 ID，XDG 运行目录仍是临时的 `/tmp/nowluma-runtime`。
 
 普通 `stop`、`restart`、重新创建容器都应复用这些卷。`docker compose down -v` 会删除数据，只有明确要清空一切时才使用。
 
 ## 桌面与认证
 
 - 桌面通过同源 `/desktop/` 访问，只发布控制台一个管理端口，不再单独发布 6080。
-- QQ、Xvfb、openbox 与 x11vnc 运行在同一个容器、同一个完整 HOME 中，不是每个账号一台 VM；多账号共用这个桌面环境。
+- 所有 QQ 窗口共用容器的虚拟桌面，各自保留登录和配置。
 - 浏览器使用 HttpOnly、SameSite=Strict 的路径限定会话 Cookie；控制台令牌或 VNC 密码不进入 URL。
 - 后台 VNC 只监听回环 5900，并保留独立认证；网关在服务器侧完成会话校验。
 - 退出、改密或会话过期后，桌面操作不再可用；WebSocket 还校验 Origin。
 
 反向代理要保留 `/desktop/` 路径、真实 Host、WebSocket 升级头和足够的读超时。示例见[访问方式与网络](access-network.md)。
 
+## 多开 QQ
+
+1. 在控制台打开「QQ 会话」，点「新开 QQ」。
+2. 在新增的一行点「打开窗口」，扫码登录另一个账号。点铅笔图标可把窗口改名为「客服」或「测试」。
+3. 回到「QQ 会话」，按 QQ 号选中进程并接入。各账号分别配置[机器人连接](qq-connection.md#多账号连接)。
+
+「新开 QQ」每次都会创建一份新资料。要回到已有账号，找到对应窗口，运行中点「打开窗口」，已停止点「重新启动」。在桌面里也可以用顶栏的「切换窗口」依次切换。
+
+按服务器资源决定开几个 QQ。每个窗口都能单独停止，重启或重建容器后仍保持原来的启停状态。QQ 异常退出时会自动恢复，连续失败后可点「重试」。
+
 ## 升级与卸载
 
 1. 先停服务，再备份四个卷，避免复制正在写入的 SQLite/WAL。
-2. 镜像部署：`nowluma update` 只重新应用 `deploy/.env` 中已保存的镜像；如果保存的是摘要，会继续保持固定，不会自动升级。要切换版本，显式运行 `nowluma update 2.5.1`；新版本未通过启动检查时 `.env` 仍保留原版本，运行 `nowluma start` 恢复。也可以先改 `deploy/.env` 中 `NOWLUMA_IMAGE` 的版本再运行 `nowluma update`。源码部署：更新源码后运行 `nowluma start`。两种方式都复用原卷。
-3. 没有 `nowluma` 的旧安装：先重跑安装命令并选择原安装目录，再运行 `nowluma update 2.5.1`；也可以继续用 `bash deploy/manage.sh update`。
+2. 镜像部署运行 `nowluma update 2.6.0` 升级。新版本通过启动检查后，向导才会更新 `deploy/.env`。若启动失败，运行 `nowluma start` 恢复原镜像。不带版本号的 `nowluma update` 会重新应用已保存的镜像。
+3. 旧安装没有 `nowluma` 命令时，重跑安装向导并选择原安装目录，再运行 `nowluma update 2.6.0`。源码部署则更新源码后运行 `nowluma start`。两种方式都沿用原来的卷。
 4. 不要用 `down -v` 升级。
 5. 彻底删除前确认备份；普通 `stop` 不删除数据。
 

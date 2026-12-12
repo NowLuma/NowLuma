@@ -80,7 +80,7 @@ nowluma logs
 - **配置损坏**：程序会报错并保留原文件；从备份恢复，不要用默认值覆盖。
 - **重启后要扫码**：在 QQ 窗口完成验证。
 - **升级后账号消失**：确认卷/目录仍被挂载、UID 一致、没有 `down -v`。
-- **更新后仍是旧版本**：`nowluma update` 只重新应用已保存镜像；切换版本要显式运行 `nowluma update 2.5.1`。新版本启动失败时 `.env` 保留旧镜像，运行 `nowluma start` 恢复并查看 `nowluma logs`。
+- **更新后仍是旧版本**：运行 `nowluma update 2.6.0` 切换版本。不带版本号的 `nowluma update` 会重新应用已保存的镜像。新版本启动失败时，运行 `nowluma start` 恢复原镜像，再查看 `nowluma logs`。
 
 ## 页面与外观
 

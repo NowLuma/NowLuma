@@ -6,6 +6,7 @@ import { AlertCircle, Cpu, Info, Loader2, PlugZap, RefreshCw, Unplug } from 'luc
 import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/components/interior/segmented-control';
 import { DesktopButton } from '@/components/desktop-button';
+import { QqWindows } from '@/components/qq-windows';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { SkeletonSwap } from '@/components/interior/skeleton-swap';
@@ -75,8 +76,9 @@ function detectedIdentity(proc: HookProcessInfo): { uin: string; nickname: strin
 export function ProcessesPage() {
     const t = useT();
     const { locale } = useLocale();
-    const { processList, processOps, refreshProcesses, resources } = useAppState();
+    const { processList, processOps, refreshProcesses, resources, systemInfo } = useAppState();
     const { statusOf, banner: processActionStatus, load, unload, refresh } = processOps;
+    const managed = systemInfo?.deployment?.canLaunchQq === true;
     const { pages, setPages } = useLayout();
     const [selectedPid, setSelectedPid] = useState<number | null>(() =>
         processList.length === 1 ? processList[0]!.pid : null,
@@ -114,13 +116,9 @@ export function ProcessesPage() {
             <header className="cp-document-header">
                 <div className="cp-toolbar">
                     <div className="min-w-0">
-                        <h2 className="cp-page-heading">{t('QQ 进程', 'QQ processes')}</h2>
-                        <p className="cp-lede">
-                            {t(
-                                '选择实际 PID，查看账号识别与接入状态。',
-                                'Select a process by PID to see its detected account and connection status.',
-                            )}
-                        </p>
+                        <h2 className="cp-page-heading">
+                            {managed ? t('QQ 会话', 'QQ sessions') : t('QQ 进程', 'QQ processes')}
+                        </h2>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <DesktopButton />
@@ -134,6 +132,7 @@ export function ProcessesPage() {
                         </Button>
                     </div>
                 </div>
+                {managed && <QqWindows />}
                 <AnimatePresence initial={false}>
                     {processActionStatus && (
                         <motion.div
@@ -195,15 +194,20 @@ export function ProcessesPage() {
                             </Button>
                         </div>
                     ) : processList.length === 0 ? (
-                        <div className="cp-empty-state ui-glass-raised text-muted-foreground">
-                            <Cpu className="size-8 opacity-40" strokeWidth={1.5} />
-                            <p className="text-sm">
-                                {t('未检测到可加载 QQ 主进程', 'No eligible QQ process detected')}
-                            </p>
-                            <p className="text-xs text-muted-foreground/80">
-                                {t('启动 QQ 后刷新', 'Start QQ, then refresh')}
-                            </p>
-                        </div>
+                        managed ? null : (
+                            <div className="cp-empty-state ui-glass-raised text-muted-foreground">
+                                <Cpu className="size-8 opacity-40" strokeWidth={1.5} />
+                                <p className="text-sm">
+                                    {t(
+                                        '未检测到可加载 QQ 主进程',
+                                        'No eligible QQ process detected',
+                                    )}
+                                </p>
+                                <p className="text-xs text-muted-foreground/80">
+                                    {t('启动 QQ 后刷新', 'Start QQ, then refresh')}
+                                </p>
+                            </div>
+                        )
                     ) : (
                         <div className="cp-split">
                             {/* master: compact process list */}

@@ -48,25 +48,19 @@ unset password VNC_PASSWORD
 
 pids=()
 app_pid=''
-qq_pid=''
 stopping=0
 shutdown() {
     [[ $stopping == 0 ]] || return 0
     stopping=1
     trap '' INT TERM
-    # Let the runtime drain SQLite handles before asking QQ to persist its state.
+    # The runtime drains databases and stops all QQ clients before X11 goes away.
     if [[ -n $app_pid ]] && kill -0 "$app_pid" 2>/dev/null; then
         kill -TERM "$app_pid" 2>/dev/null || true
-        for ((attempt=0; attempt<100; attempt++)); do
+        for ((attempt=0; attempt<200; attempt++)); do
             kill -0 "$app_pid" 2>/dev/null || break
             sleep 0.1
         done
     fi
-    if [[ -n $qq_pid ]]; then kill -TERM "$qq_pid" 2>/dev/null || true; fi
-    for ((attempt=0; attempt<100; attempt++)); do
-        [[ -n $qq_pid ]] && kill -0 "$qq_pid" 2>/dev/null || break
-        sleep 0.1
-    done
     for pid in "${pids[@]}"; do kill -TERM "$pid" 2>/dev/null || true; done
     for ((attempt=0; attempt<20; attempt++)); do
         running=0
@@ -82,10 +76,6 @@ shutdown() {
 trap 'shutdown; exit 0' INT TERM
 trap shutdown EXIT
 
-# These are process locks, not credentials. Only remove them before any QQ starts.
-for lock in SingletonLock SingletonSocket SingletonCookie; do
-    rm -f "$XDG_CONFIG_HOME/QQ/$lock"
-done
 rm -f "$XDG_RUNTIME_DIR/dbus.address"
 dbus-daemon --session --nofork --print-address=3 3>"$XDG_RUNTIME_DIR/dbus.address" &
 pids+=("$!")
@@ -112,11 +102,6 @@ x11vnc -display "$DISPLAY" -localhost -forever -shared \
     -rfbauth "$HOME/.vnc/passwd" -rfbport 5900 &
 pids+=("$!")
 
-/opt/QQ/qq --no-sandbox &
-qq_pid=$!
-pids+=("$qq_pid")
-printf '%s\n' "$qq_pid" > "$XDG_RUNTIME_DIR/qq.pid"
-log 'QQ 与程序共用固定 HOME；首次请打开桌面扫码并勾选 QQ 自动登录。'
 "$@" &
 app_pid=$!
 pids+=("$app_pid")

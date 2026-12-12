@@ -41,6 +41,9 @@ import { Hono, type Context } from 'hono';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import type { QqWindowControls } from '../docker-qq-instances';
+import { switchDockerWindow } from '../docker-qq-windows';
+import { registerQqWindowRoutes } from './qq-window-routes';
 import {
     clearDesktopSessionCookie,
     createDesktopGateway,
@@ -242,6 +245,7 @@ export async function initWebUI(
         restart?: () => void;
         updateRoot?: string;
         kernelPolicy?: KernelPolicyStore;
+        qqWindows?: QqWindowControls;
     } = {},
 ): Promise<{ port: number; stop: () => Promise<void> }> {
     const webuiTarget = resolveWebuiTarget(process.env.NOWLUMA_WEBUI_TARGET);
@@ -442,8 +446,11 @@ export async function initWebUI(
     // The applied desktop capability is decided once at boot; the system routes
     // and the gateway guards read the same value.
     const desktopEnabled = process.env.NOWLUMA_DESKTOP_PROXY === '1';
+    const qqWindows = desktopEnabled ? listener.qqWindows : undefined;
     const desktop = createDesktopGateway(app, {
         enabled: desktopEnabled,
+        switchWindow: qqWindows ? switchDockerWindow : undefined,
+        focusWindow: qqWindows?.focus,
         sessionAllowed: (token) => {
             const session = sessionTokens.get(token);
             return !!session && !session.mustChangePassword && !consentGatePending;
@@ -950,7 +957,11 @@ export async function initWebUI(
     });
 
     registerKernelRoutes(app, listener.kernelPolicy);
-    registerSystemRoutes(app, { getBoundPort: () => boundPort, desktopEnabled });
+    registerSystemRoutes(app, {
+        getBoundPort: () => boundPort,
+        desktopEnabled,
+        canLaunchQq: !!qqWindows,
+    });
 
     registerStorageRoutes(app, {
         storage: storageManagement,
@@ -1099,6 +1110,10 @@ export async function initWebUI(
             ch.onClose(subscribeLogs((entry) => ch.send(entry)));
         }),
     );
+
+    if (qqWindows) {
+        registerQqWindowRoutes(app, qqWindows);
+    }
 
     app.get('/api/processes', async (c) => {
         if (!hookManager) {

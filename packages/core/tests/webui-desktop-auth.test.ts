@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OneBotManager } from '@nowluma/onebot/manager';
+import { QqInstanceError, type QqWindowControls } from '../src/docker-qq-instances';
 import { initWebUI } from '../src/webui/server';
 import { WebuiAuth } from '../src/webui/auth';
 
@@ -64,23 +65,65 @@ function desktopCookie(response: Response) {
     return cookies.at(-1)!.split(';', 1)[0]!;
 }
 
+function windowControls(): QqWindowControls {
+    return {
+        list: () => [{ id: 1, label: 'Work', state: 'running', pid: 1234 }],
+        launch: vi.fn(async () => ({ id: 2, pid: 4321 })),
+        start: vi.fn(async (id: number) => ({ id, pid: 4322 })),
+        stop: vi.fn(async (_id: number, pid: number | null) => {
+            if (pid !== 1234) {
+                throw new QqInstanceError('QQ_STATE_CHANGED');
+            }
+        }),
+        rename: vi.fn(),
+        focus: vi.fn(),
+    };
+}
+
 describe('desktop uses the actual WebUI authorization gates', () => {
     it('does not bypass required agreements and rejects a logged-out cookie', async () => {
         vi.stubEnv('NOWLUMA_WEBUI_BOOTSTRAP_PASSWORD', 'Initial!Password123');
-        server = await initWebUI(5099, {} as OneBotManager);
+        const qqWindows = windowControls();
+        server = await initWebUI(5099, {} as OneBotManager, undefined, undefined, { qqWindows });
         const login = await call('/api/login', '', { password: 'Initial!Password123' });
         const { token } = (await login.json()) as { token: string };
         const cookie = desktopCookie(login);
         expect((await call('/desktop/', '', undefined, cookie)).status).toBe(401);
         expect((await call('/api/desktop/session', token, {})).status).toBe(403);
+        expect((await call('/api/processes/launch', token, {})).status).toBe(403);
         const { version } = (await (await call('/api/agreements', token)).json()) as {
             version: string;
         };
         expect((await call('/api/agreements/record-consent', token, { version })).status).toBe(200);
         expect((await call('/desktop/', '', undefined, cookie)).status).toBe(200);
         expect((await call('/api/desktop/session', '', {}, cookie)).status).toBe(401);
+        expect((await call('/api/processes/launch', '', {}, cookie)).status).toBe(401);
+        expect(qqWindows.launch).not.toHaveBeenCalled();
+        const launch = await call('/api/processes/launch', token, {});
+        expect(launch.status).toBe(202);
+        expect(await launch.json()).toEqual({ id: 2, pid: 4321 });
+        const base = '/api/processes/instances';
+        expect((await call(base, '', undefined, cookie)).status).toBe(401);
+        expect(await (await call(base, token)).json()).toEqual({ instances: qqWindows.list() });
+        expect((await call(`${base}/01/start`, token, {})).status).toBe(400);
+        expect((await call(`${base}/1/stop`, token, {})).status).toBe(400);
+        expect((await call(`${base}/1/stop`, '', { pid: 1234 }, cookie)).status).toBe(401);
+        expect(qqWindows.stop).not.toHaveBeenCalled();
+        expect((await call(`${base}/1/stop`, token, { pid: 2345 })).status).toBe(409);
+        expect((await call(`${base}/1/stop`, token, { pid: 1234 })).status).toBe(200);
+        expect((await call(`${base}/1/rename`, token, { label: 'bad\nname' })).status).toBe(400);
+        expect((await call(`${base}/1/rename`, token, { label: 'x'.repeat(33) })).status).toBe(400);
+        expect(qqWindows.rename).not.toHaveBeenCalled();
+        expect((await call(`${base}/1/rename`, token, { label: ' 客服 ' })).status).toBe(200);
+        expect(qqWindows.rename).toHaveBeenCalledExactlyOnceWith(1, '客服');
+        expect(await (await call(`${base}/1/start`, token, {})).json()).toEqual({
+            id: 1,
+            pid: 4322,
+        });
         await call('/api/logout', token, {});
         expect((await call('/desktop/', '', undefined, cookie)).status).toBe(401);
+        expect((await call('/api/processes/launch', token, {})).status).toBe(401);
+        expect(qqWindows.launch).toHaveBeenCalledTimes(1);
     });
 
     it('blocks the desktop before first password rotation and invalidates its cookie on rotation', async () => {
@@ -96,7 +139,9 @@ describe('desktop uses the actual WebUI authorization gates', () => {
             password = value ?? '';
             return value;
         });
-        server = await initWebUI(5099, {} as OneBotManager);
+        const qqWindows = windowControls();
+        vi.mocked(qqWindows.launch).mockRejectedValue(new Error('QQ could not start'));
+        server = await initWebUI(5099, {} as OneBotManager, undefined, undefined, { qqWindows });
         const login = await call('/api/login', '', { password });
         const { token, mustChangePassword } = (await login.json()) as {
             token: string;
@@ -106,6 +151,8 @@ describe('desktop uses the actual WebUI authorization gates', () => {
         const cookie = desktopCookie(login);
         expect((await call('/desktop/', '', undefined, cookie)).status).toBe(401);
         expect((await call('/api/desktop/session', token, {})).status).toBe(403);
+        expect((await call('/api/processes/launch', token, {})).status).toBe(403);
+        expect(qqWindows.launch).not.toHaveBeenCalled();
         const newPassword = 'lowercase7';
         const check = await call('/api/auth/check-strength', token, { password: newPassword });
         expect(await check.json()).toMatchObject({
@@ -129,5 +176,8 @@ describe('desktop uses the actual WebUI authorization gates', () => {
         expect(rotated.token).not.toBe(token);
         expect((await call('/desktop/', '', undefined, cookie)).status).toBe(401);
         expect((await call('/desktop/', '', undefined, desktopCookie(rotation))).status).toBe(200);
+        const failed = await call('/api/processes/launch', rotated.token, {});
+        expect(failed.status).toBe(500);
+        expect(await failed.json()).toMatchObject({ code: 'QQ_LAUNCH_FAILED' });
     });
 });

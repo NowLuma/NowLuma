@@ -10,7 +10,7 @@ bash <(curl -qfsSL --proto =https https://nowluma.github.io/NowLuma/install.sh |
 
 先选简体中文或 English，向导再检查 Docker 和 Compose v2。缺少 Docker 时，可选择官方安装脚本或第三方 LinuxMirrors；后者提供镜像源选择。向导显示命令并等待确认。已有 Docker 则沿用当前配置和镜像源。
 
-选择安装目录（默认 `$HOME/Nowluma`）、访问方式、端口和时区。不用手选版本：新部署把 `wsxyt/nowluma:latest` 解析为固定镜像摘要并写入 `deploy/.env`，重跑不会切换版本；镜像拉取走 Docker daemon 已配置的镜像源。需要指定版本时，在命令末尾加 `--version 2.5.1` 这样的标签，标签见 [Docker Hub](https://hub.docker.com/r/wsxyt/nowluma/tags)。
+选择安装目录（默认 `$HOME/Nowluma`）、访问方式、端口和时区。首次安装默认拉取 `wsxyt/nowluma:latest`，通过 Docker 已配置的镜像源下载，并将实际镜像摘要保存到 `deploy/.env`。重跑向导沿用原版本。要安装指定版本，在命令末尾加 `--version 2.6.0`，可选标签见 [Docker Hub](https://hub.docker.com/r/wsxyt/nowluma/tags)。
 
 访问方式默认是「仅本机/SSH」。也可以选择局域网，或显式选择公网模式：公网模式会再次说明风险并要求确认，默认不选；它只发布控制台端口，桌面经同源 `/desktop/` 随控制台可达，OneBot 端口与后台 VNC 保持回环。公网入口必须自行准备 HTTPS 与防火墙。
 
@@ -58,7 +58,7 @@ nowluma logs                # 跟踪日志
 nowluma doctor              # 部署诊断
 nowluma pull                # 拉取已保存的镜像
 nowluma update              # 重新应用已保存的镜像
-nowluma update 2.5.1        # 拉取并切换到显式版本
+nowluma update 2.6.0        # 拉取并切换到指定版本
 ```
 
 不带参数运行 `nowluma` 会显示数字菜单。`start` 使用已拉取的版本镜像（源码部署则构建 `nowluma:local`）并等待健康检查。`restart` 正常结束进程并等待恢复，不拉取或构建。`stop` 不删除数据卷。
@@ -89,7 +89,7 @@ Compose 项目名固定为 `nowluma`，卷名不随源码目录名变化：
 | `nowluma_logs` | `/app/logs` | 运行日志 |
 | `nowluma_qq-home` | `/home/nowluma` | QQ 完整用户环境、自动登录设置、凭据、用户存储和机器 ID |
 
-QQ 和程序固定运行于 UID/GID **1000**，使用相同 HOME 和 XDG 环境；不是使用安装脚本调用者的 UID。
+程序和 QQ 固定以 UID/GID **1000** 运行。首个 QQ 和程序共用 `/home/nowluma`；额外 QQ 从 `qq-instances/2` 开始各用一个目录，同样保存在 `nowluma_qq-home` 卷内。
 `XDG_CONFIG_HOME=/home/nowluma/.config`，QQ 的配置目录是其中的 `QQ`。
 整个 HOME 会保存，包括 `.local/share` 等目录，而不仅是 `login.db`。
 机器 ID 在 HOME 中首次生成，容器重建后继续复用；主机名固定为 `nowluma`。
@@ -99,8 +99,7 @@ XDG 运行目录是临时的 `/tmp/nowluma-runtime`，不要持久化陈旧进�
 
 ## 4. 健康检查和注入权限
 
-健康检查验证：QQ 进程仍存在、VNC/桌面监听正常、WebUI 可访问。
-若必要进程退出，入口脚本会结束服务并报告失败，让 Docker 重启，不会悄悄留下一个只有控制台的容器。
+健康检查验证桌面监听和控制台访问。桌面或主服务退出时，由 Docker 重启容器。各个 QQ 的运行状态见「QQ 会话」；即使全部停止，仍能从控制台重新启动。
 
 原生会话接入需要附加到同容器中的 QQ 进程，因此 Compose 增加 `SYS_PTRACE`。
 入口只给固定用户保留这个附加能力。不使用 `--privileged`、宿主 PID 命名空间或宿主网络。
@@ -114,7 +113,7 @@ XDG 运行目录是临时的 `/tmp/nowluma-runtime`，不要持久化陈旧进�
 
 Docker 的桌面通过控制台同源路径 `/desktop/` 访问，只有一个管理端口 5099，不再单独发布 6080。
 
-QQ、Xvfb、openbox 与 x11vnc 运行在同一个容器、同一个完整 HOME 中，不是每个账号一台 VM；多账号共用这个桌面环境。
+打开「QQ 会话 → 新开 QQ」，在新增的一行点「打开窗口」扫码。可给窗口改名，也可用桌面顶栏的「切换窗口」依次切换。点「停止」或在 QQ 内正常退出后，窗口保留在列表中，点「重新启动」继续使用。重启或重建容器时，只恢复上次开启的窗口。
 
 - 浏览器使用 HttpOnly、SameSite=Strict 的路径限定会话 Cookie；不把控制台令牌或 VNC 密码放进 URL。
 - 桌面 HTTP、脚本和 WebSocket 都检查有效控制台会话；说明阅读确认与首次改密不能绕过。
@@ -195,15 +194,15 @@ nowluma logs
 nowluma restart
 ```
 
-在桌面确认 QQ 是否自动恢复，不要只看控制台的健康状态。再执行 `nowluma stop`、`nowluma start` 验证容器重建。旧安装用对应的 `bash deploy/manage.sh` 命令。
-CI 可以验证目录/设置标记、机器 ID、进程发现与未确认账号的接入门禁，但没有你的账号扫码，不会假报“真实 QQ 账号免扫码已验证”。最新 smoke 使用全新 HOME，真实 hook 接入与真实 QQ 登录是 NOT RUN。
+在「QQ 会话」里找到原来的窗口，点「打开窗口」查看登录状态。如果 QQ 要求验证，在对应窗口完成即可。多开时，每个账号分别设置自动登录；手动停止的窗口要点「重新启动」才会打开。
 
 ## 8. 升级、备份、卸载
 
 - 先 `nowluma stop`，再备份四个卷，避免复制正在写入的 SQLite/WAL。
-- 镜像部署：`nowluma update` 只重新应用 `deploy/.env` 中已保存的镜像；保存为摘要时保持固定，不会自动升级。要切换版本，显式运行 `nowluma update 2.5.1`；新版本未通过启动检查时 `.env` 仍保留原版本，运行 `nowluma start` 恢复。也可以先改 `NOWLUMA_IMAGE` 的版本（保留 `docker.io/wsxyt/nowluma:` 前缀）再运行 `nowluma update`。
-- 应用内更新按 SemVer 比较：预发行运行时可以发现并下载后续预发行版（例如 rc.2 → rc.10）与稳定版；稳定版运行时只接受稳定版。下载与重启仍需显式确认。已经发布的 rc.2 不会追溯获得新代码，但能在 2.5.1 正式发布后看到该稳定版。
-- 没有 `nowluma` 的旧安装：重跑安装命令并选择原安装目录，再运行 `nowluma update 2.5.1`；也可以继续用 `bash deploy/manage.sh update`。
+- 镜像部署：运行 `nowluma update 2.6.0` 切换到指定版本。启动检查通过后，新版本才会写入 `deploy/.env`。若启动失败，运行 `nowluma start` 恢复原镜像，查看 `nowluma logs` 排查原因。
+- 不带版本号的 `nowluma update` 会重新应用已保存的镜像，保留固定的摘要。
+- 旧安装没有 `nowluma` 命令时，重跑安装向导并选择原安装目录，再运行 `nowluma update 2.6.0`。
+- 原生更新按 SemVer 比较版本。预发行版可升级到更高的预发行版（如 rc.2 → rc.10）或正式版；正式版只接收正式版。下载与重启前会请求确认。
 - 源码部署：更新源码后运行 `nowluma start`。以上方式均复用原卷，普通启动不会改变部署模式。
 - 原生升级保留 `config/`、`data/`、`logs/`；QQ 的目录不搬动。
 - 不要用 `down -v` 升级。彻底删除所有数据前请自行确认备份；普通 `stop` 不删除卷。
@@ -218,7 +217,7 @@ CI 可以验证目录/设置标记、机器 ID、进程发现与未确认账号�
 ```bash
 (
   set -euo pipefail
-  version=2.5.1
+  version=2.6.0
   archive="Nowluma-v$version-linux-x64-lite.tar.gz"
   base="https://github.com/NowLuma/NowLuma/releases/download/v$version"
   mkdir -m 700 -- "$HOME/Nowluma-$version"
@@ -231,7 +230,7 @@ CI 可以验证目录/设置标记、机器 ID、进程发现与未确认账号�
 )
 ```
 
-校验失败时不要解压或运行。镜像站可以转发发行包，但校验值必须能从官方 GitHub 发行页的 `SHA256SUMS` 获得；只信镜像自己提供的校验值不足以证明来源。升级时先停止旧实例，再把 `config/`、`data/`、`logs/` 复制到新目录；不要在原目录就地覆盖。没有 `sha256sum` 的发行版可用 `shasum -a 256 -c`。
+从镜像站下载时，也请使用官方 GitHub 发行页的 `SHA256SUMS` 校验。校验失败请重新下载。升级时先停止旧实例，再把 `config/`、`data/`、`logs/` 复制到新目录。没有 `sha256sum` 的发行版可用 `shasum -a 256 -c`。
 
 也可以从源码目录指定已有发行包：
 
@@ -269,7 +268,6 @@ docker compose -f deploy/docker-compose.yml config --quiet
 
 `pnpm docs:build:all` 从 `deploy/` 复制安装脚本、管理脚本和 Compose 配置到 Pages 根目录。站点检查会逐一核对发布文件。
 
-CI 另外实际构建 Linux/amd64 Docker 镜像、启动官方 QQ/桌面/程序，并验证全新 HOME 下的进程发现、未确认账号不会自动接入、桌面认证、停止/重启/重建时完整 HOME 和程序配置保留。真实 hook 接入与真实 QQ 登录在该 smoke 中是 NOT RUN；历史 CI 通过记录不构成本次账号验收。
-arm64 下载和原生产物有相应构建输入，未实际验证前不得把它标为已测试的平台。
+CI 在 Linux/amd64 容器里启动五个 QQ，检查窗口切换、单独启停、异常恢复、桌面认证和账号接入确认，再重启和重建容器，核对各窗口的名称、启停状态和资料目录。
 
 许可和使用条款见根目录 LICENSE（GNU GPLv3，GPL-3.0-only）、LICENSING.md、EULA.md 与 PRIVACY.md。GPL 源码可自由使用、修改和分发（含商业用途）；随包的预编译原生组件与第三方组件适用各自条款，不属于 GPL 源码范围。

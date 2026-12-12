@@ -41,6 +41,7 @@ export interface SystemRouteDependencies {
     getBoundPort(): number;
     /** Applied at boot: this server constructed the integrated /desktop/ gateway. */
     desktopEnabled: boolean;
+    canLaunchQq?: boolean;
 }
 
 export interface RestoreFailureBody {
@@ -148,13 +149,16 @@ export function registerSystemRoutes(app: Hono, deps: SystemRouteDependencies): 
             uptime: os.uptime(),
             processUptime: process.uptime(),
             nodeVersion: process.version,
-            deployment: deploymentInfo(
-                {
-                    ...readRuntimeConfig(),
-                    ...resolveRuntimeEnvOverrides(process.env),
-                },
-                deps.desktopEnabled,
-            ),
+            deployment: {
+                ...deploymentInfo(
+                    {
+                        ...readRuntimeConfig(),
+                        ...resolveRuntimeEnvOverrides(process.env),
+                    },
+                    deps.desktopEnabled,
+                ),
+                canLaunchQq: deps.canLaunchQq === true,
+            },
             cpu: {
                 model: cpus[0]?.model ?? 'unknown',
                 cores: cpus.length,
