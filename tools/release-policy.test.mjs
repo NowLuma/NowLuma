@@ -69,10 +69,21 @@ test('the release workflow only runs for version tags', () => {
 test('a release stays private until every artifact and checksum verifies', () => {
   const release = read('release.yml');
   assert.match(release, /--verify-tag/);
+  const draft = job(release, 'draft');
+  assert.match(draft, /fetch-depth: 0/);
+  assert.match(draft, /git merge-base --is-ancestor "\$RELEASE_SHA" origin\/main/);
   assert.match(release, /needs: \[draft, linux, windows, docker\]/);
   assert.match(release, /sha256sum --check --strict SHA256SUMS/);
   assert.match(release, /--draft=false/);
   assert.match(release, /uses: \.\/\.github\/workflows\/ci\.yml/);
+  const publish = job(release, 'publish');
+  const gate = step(publish, 'Verify draft assets and their uploaded checksums');
+  assert.match(gate, /select\(\.isDraft\)/);
+  assert.match(gate, /diff -u expected actual[\s\S]*gh release upload/);
+  assert.match(
+    gate,
+    /cmp assets\/SHA256SUMS verify\/SHA256SUMS\s+cd verify\s+sha256sum --check --strict SHA256SUMS/,
+  );
 });
 
 test('the reusable validation workflow is read-only and runs the container smoke', () => {
@@ -87,6 +98,7 @@ test('the publish job resolves the repository without a checkout', () => {
   const publish = job(read('release.yml'), 'publish');
   assert.equal(/uses: actions\/checkout/.test(publish), false, 'publish runs outside a checkout');
   assert.match(publish, /^ {4}env:\n {6}GH_REPO: \$\{\{ github\.repository \}\}$/m);
+  assert.match(publish, /image="ghcr\.io\/\$\{GITHUB_REPOSITORY,,\}"/);
 });
 
 test('a stable image is promoted to :latest only after the checksums verify', () => {
@@ -117,9 +129,18 @@ test('Docker Hub is optional and receives only the checksum-verified GHCR digest
   const config = step(publish, 'Check Docker Hub configuration');
   assert.match(config, /vars\.DOCKERHUB_USERNAME/);
   assert.match(config, /DOCKERHUB_TOKEN_CONFIGURED: \$\{\{ secrets\.DOCKERHUB_TOKEN != '' \}\}/);
-  assert.doesNotMatch(release.slice(0, release.indexOf('\n  publish:')), /secrets\.DOCKERHUB_TOKEN/);
-  assert.match(config, /-z "\$DOCKERHUB_USERNAME" && "\$DOCKERHUB_TOKEN_CONFIGURED" == 'false'[\s\S]*?enabled=false/);
-  assert.match(config, /-z "\$DOCKERHUB_USERNAME" \|\| "\$DOCKERHUB_TOKEN_CONFIGURED" == 'false'[\s\S]*?exit 1/);
+  assert.doesNotMatch(
+    release.slice(0, release.indexOf('\n  publish:')),
+    /secrets\.DOCKERHUB_TOKEN/,
+  );
+  assert.match(
+    config,
+    /-z "\$DOCKERHUB_USERNAME" && "\$DOCKERHUB_TOKEN_CONFIGURED" == 'false'[\s\S]*?enabled=false/,
+  );
+  assert.match(
+    config,
+    /-z "\$DOCKERHUB_USERNAME" \|\| "\$DOCKERHUB_TOKEN_CONFIGURED" == 'false'[\s\S]*?exit 1/,
+  );
   assert.match(publish, /HUB_IMAGE: docker\.io\/wsxyt\/nowluma\n/);
   const docker = job(release, 'docker');
   assert.match(docker, /digest: \$\{\{ steps\.build\.outputs\.digest \}\}/);
@@ -144,21 +165,25 @@ test('Docker Hub is optional and receives only the checksum-verified GHCR digest
 });
 
 test('Docker Hub must be anonymously pullable on linux/amd64 before latest moves', () => {
-  const mirror = step(job(read('release.yml'), 'publish'), 'Mirror and verify the public Docker Hub image');
+  const mirror = step(
+    job(read('release.yml'), 'publish'),
+    'Mirror and verify the public Docker Hub image',
+  );
   assert.match(mirror, /skopeo inspect --no-creds --raw "docker:\/\/\$HUB_IMAGE:\$1" \| sha256sum/);
   assert.match(
     mirror,
     /--override-os linux --override-arch amd64 copy --src-no-creds \\\n\s*"docker:\/\/\$HUB_IMAGE@\$IMAGE_DIGEST" "dir:\$registry\/pull"/,
   );
   const verified = mirror.indexOf('verify_tag "$RELEASE_VERSION"');
-  const pull = mirror.indexOf('skopeo --override-os linux --override-arch amd64 copy --src-no-creds');
+  const pull = mirror.indexOf(
+    'skopeo --override-os linux --override-arch amd64 copy --src-no-creds',
+  );
   const platform = mirror.indexOf('.os == "linux" and .architecture == "amd64"');
   const latest = mirror.indexOf('"docker://$HUB_IMAGE:latest"');
   assert.ok(verified !== -1 && verified < pull && pull < platform && platform < latest);
-  assert.doesNotMatch(mirror, /RELEASE_PRERELEASE/);
   assert.match(
-    mirror,
-    /skopeo copy --all --preserve-digests[^\n]*\\\n\s*"docker:\/\/\$HUB_IMAGE@\$IMAGE_DIGEST" "docker:\/\/\$HUB_IMAGE:latest"\n\s+verify_tag latest/,
+    mirror.slice(platform),
+    /if \[\[ "\$RELEASE_PRERELEASE" == false \]\]; then\s+skopeo copy --all --preserve-digests[^\n]*\\\n\s*"docker:\/\/\$HUB_IMAGE@\$IMAGE_DIGEST" "docker:\/\/\$HUB_IMAGE:latest"\n\s+verify_tag latest\s+fi/,
   );
   assert.equal(mirror.split('"docker://$HUB_IMAGE:latest"').length, 2);
 });

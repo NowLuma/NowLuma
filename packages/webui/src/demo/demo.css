@@ -316,7 +316,7 @@
 }
 
 .demo-desktop {
-  min-height: 220px;
+  min-height: 185px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -324,13 +324,13 @@
   gap: 0.6rem;
   border-radius: 0.8rem;
   background: color-mix(in oklab, var(--primary) 8%, var(--background));
-  border: 1px dashed var(--border);
+  border: 1px solid var(--border);
   padding: 1rem;
   text-align: center;
 }
 .demo-desktop strong {
-  font-size: 0.85rem;
-  color: var(--primary);
+  font-size: 1rem;
+  color: var(--foreground);
 }
 .demo-desktop span {
   font-size: 0.75rem;
@@ -356,9 +356,22 @@
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 12px;
-  margin-block: 4px;
-  padding: 4px 10px;
+  gap: 4px 14px;
+  margin-block: 6px;
+  padding: 8px 14px;
+}
+
+.demo-shell[data-embed] .demo-tutorial-guide {
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+  border-width: 0 0 1px;
+  box-shadow: none;
+}
+
+.demo-tutorial-guide[data-tutorial-verified='false'] .demo-tutorial-tool {
+  background: var(--demo-ink);
+  color: var(--demo-button-text);
 }
 
 .demo-tutorial-meter {
@@ -425,10 +438,10 @@
 }
 
 .demo-tutorial-message p {
-  margin: 2px 0 0;
+  margin: 3px 0 0;
   color: var(--demo-muted);
-  font-size: 0.75rem;
-  line-height: 1.35;
+  font-size: 0.84375rem;
+  line-height: 1.45;
 }
 
 .demo-tutorial-actions {
@@ -450,8 +463,23 @@
 
 [data-tutorial-focus] {
   outline: 2px solid var(--demo-ink) !important;
-  outline-offset: 3px;
-  scroll-margin: 1.5rem;
+  outline-offset: 2px;
+  border-radius: 8px;
+  scroll-margin-block: 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-no-motion='1'], [data-reduce-motion='1']) [data-tutorial-focus] {
+    animation: demo-reveal-target 900ms ease-out;
+  }
+  @keyframes demo-reveal-target {
+    from {
+      box-shadow: 0 0 0 7px var(--demo-line);
+    }
+    to {
+      box-shadow: 0 0 0 12px transparent;
+    }
+  }
 }
 
 @media (max-width: 680px) {
@@ -477,6 +505,21 @@
 
   .demo-tutorial-actions {
     grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+
+  .demo-tutorial-actions .demo-icon-button {
+    min-width: 36px;
+  }
+  .demo-tutorial-actions .demo-primary-button {
+    margin-left: auto;
+  }
+  .demo-tutorial-actions .demo-button:not(.demo-icon-button) svg {
+    display: none;
+  }
+
+  .demo-shell[data-embed] .demo-tutorial-guide {
+    padding: 8px 7px 2px;
   }
 
   .demo-tutorial-actions .demo-button {

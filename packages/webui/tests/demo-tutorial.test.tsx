@@ -28,6 +28,7 @@ const emptySurface: TutorialSurface = {
     appearance: false,
     service: false,
     storage: false,
+    dockerUpdate: false,
     diagnostics: false,
 };
 
@@ -204,6 +205,33 @@ describe('chapter baselines and genuine state proof', () => {
         api.reset();
     });
 
+    it('requires the second window, selected process and online account in that order', async () => {
+        const { api, client } = session('multi-qq');
+        const done = (
+            proof: 'second-window' | 'second-scan' | 'second-selected' | 'second-connected',
+            selectedPid?: number,
+        ) => tutorialStepComplete(proof, api.tutorialSnapshot, { ...emptySurface, selectedPid });
+        expect(done('second-window')).toBe(false);
+        const second = await client.processes.launch();
+        expect(done('second-window')).toBe(true);
+        api.scan(1);
+        expect(done('second-scan')).toBe(false);
+        api.scan(second.id);
+        expect(done('second-scan')).toBe(true);
+        expect(done('second-selected', DEMO_PID)).toBe(false);
+        expect(done('second-selected', second.pid)).toBe(true);
+        expect(done('second-connected')).toBe(false);
+        const { riskVersion } = await client.kernel.catalog();
+        await client.kernel.save('10003', { kernel: 'compat', riskVersion, riskAccepted: true });
+        expect(done('second-connected')).toBe(false);
+        await client.processes.load(second.pid);
+        expect(done('second-connected')).toBe(true);
+        await client.processes.stopWindow(second.id, second.pid);
+        expect(done('second-connected')).toBe(false);
+        expect(done('second-window')).toBe(false);
+        api.reset();
+    });
+
     it('requires a successful send and a lookup of that result, not the seeded message or failed request', async () => {
         const { api, client } = session('debug');
         await client.debug.invoke(DEMO_UIN, 'get_msg', { message_id: 100 });
@@ -312,31 +340,36 @@ describe('chapter baselines and genuine state proof', () => {
         api.reset();
     });
 
-    it.each(['清理', 'Clean up'])('locates the one visible logs cleanup control (%s)', (label) => {
-        const makeButton = (marker: string | null, hidden = false) => ({
-            marker,
-            textContent: label,
-            closest: () => (hidden ? {} : null),
-            ownerDocument: { defaultView: null },
-            matches: () => false,
-        });
-        const logs = makeButton('storage-clean-logs');
-        const buttons = [
-            makeButton('storage-clean-media'),
-            makeButton(null),
-            makeButton('storage-clean-logs', true),
-            logs,
-        ];
-        const root = {
-            querySelectorAll: (selector: string) =>
-                buttons.filter(
-                    (button) =>
-                        selector === `.demo-console [data-tutorial-control="${button.marker}"]`,
-                ),
-        } as unknown as ParentNode;
-        const step = TUTORIAL_LESSONS['data-backup'].steps.find((item) => item.id === 'cleanup')!;
-        expect(findTutorialTarget(step.target, root)).toBe(logs);
-    });
+    it.each(['清理', 'Clear logs'])(
+        'locates the one visible logs cleanup control (%s)',
+        (label) => {
+            const makeButton = (marker: string | null, hidden = false) => ({
+                marker,
+                textContent: label,
+                closest: () => (hidden ? {} : null),
+                ownerDocument: { defaultView: null },
+                matches: () => false,
+            });
+            const logs = makeButton('storage-clean-logs');
+            const buttons = [
+                makeButton('storage-clean-media'),
+                makeButton(null),
+                makeButton('storage-clean-logs', true),
+                logs,
+            ];
+            const root = {
+                querySelectorAll: (selector: string) =>
+                    buttons.filter(
+                        (button) =>
+                            selector === `.demo-console [data-tutorial-control="${button.marker}"]`,
+                    ),
+            } as unknown as ParentNode;
+            const step = TUTORIAL_LESSONS['data-backup'].steps.find(
+                (item) => item.id === 'cleanup',
+            )!;
+            expect(findTutorialTarget(step.target, root)).toBe(logs);
+        },
+    );
 
     it('requires accepted service, retention, cleanup and export outcomes, and excludes layout-only saves', async () => {
         const { api, client } = session('data-backup');
@@ -390,6 +423,15 @@ describe('chapter baselines and genuine state proof', () => {
         expect(tutorialStepComplete('backup-export', api.tutorialSnapshot, emptySurface)).toBe(
             true,
         );
+        expect(tutorialStepComplete('docker-update', api.tutorialSnapshot, emptySurface)).toBe(
+            false,
+        );
+        expect(
+            tutorialStepComplete('docker-update', api.tutorialSnapshot, {
+                ...emptySurface,
+                dockerUpdate: true,
+            }),
+        ).toBe(true);
         expect(tutorialStepComplete('trace-export', api.tutorialSnapshot, emptySurface)).toBe(
             false,
         );
@@ -414,6 +456,8 @@ describe('chapter baselines and genuine state proof', () => {
             language: 'en' as const,
             open: true,
             onNavigate: () => {},
+            onClose: () => {},
+            onRestart: () => {},
         };
         const operational = renderToStaticMarkup(
             <TutorialGuide {...props} lesson={TUTORIAL_LESSONS['first-run']} />,

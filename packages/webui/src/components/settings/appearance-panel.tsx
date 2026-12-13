@@ -210,7 +210,7 @@ export function AppearancePanel() {
             {managedBy && (
                 <p className="text-sm leading-relaxed text-muted-foreground" role="status">
                     {t(
-                        `外观由${managedBy}管理；个人配色、字体与背景已保留。动效、材质、缩放和无障碍仍可调整。`,
+                        `外观由${managedBy}管理。个人配色、字体与背景已保留。动效、材质、缩放和无障碍仍可调整。`,
                         `${managedBy} manages the appearance. Your palette, fonts, and background are preserved. You can still adjust motion, materials, scaling, and accessibility.`,
                     )}
                 </p>
@@ -238,7 +238,7 @@ export function AppearancePanel() {
                     <SettingRow
                         label={t('配色方案', 'Color palette')}
                         hint={t(
-                            '默认配色跟随显示模式；Catppuccin 自带明暗。',
+                            '默认配色跟随显示模式。Catppuccin 自带明暗。',
                             'The default palette follows the display mode. Catppuccin palettes set their own mode.',
                         )}
                         layout="stack"
@@ -246,6 +246,7 @@ export function AppearancePanel() {
                         <div
                             className="flex flex-wrap gap-2"
                             role="radiogroup"
+                            data-tutorial-control="appearance-palette"
                             aria-label={t('配色方案', 'Color palette')}
                         >
                             {PALETTE_OPTIONS.map((p) => {
@@ -329,8 +330,8 @@ export function AppearancePanel() {
                                         'The selected Catppuccin palette sets its own intensity.',
                                     )
                                   : t(
-                                        '纯黑用于 OLED，仅在深色模式下可见。',
-                                        'Pure black is designed for OLED and only appears in dark mode.',
+                                        '纯黑适合 OLED 屏幕，在深色模式下显示。',
+                                        'Pure black is made for OLED screens and appears in dark mode.',
                                     )
                         }
                     >
@@ -420,8 +421,8 @@ export function AppearancePanel() {
                     <SettingRow
                         label={t('应用范围', 'Accent scope')}
                         hint={t(
-                            '“仅导航”时，主区域保持默认色。',
-                            'Navigation only keeps the main area in the default color.',
+                            '选择“仅导航”时，主区域使用默认颜色。',
+                            'Navigation only applies the accent to the sidebar. The main area keeps the default color.',
                         )}
                     >
                         <Segmented
@@ -536,8 +537,8 @@ export function AppearancePanel() {
                 title={t('显示效果', 'Display effects')}
                 icon={Layers}
                 description={t(
-                    '手动选择动效与材质。改动立即应用，并通过同一外观设置同步保存。',
-                    'Choose motion and materials manually. Changes apply immediately and sync with your appearance settings.',
+                    '手动选择动效与材质。改动会立即应用并保存。',
+                    'Choose motion and materials manually. Changes apply and save immediately.',
                 )}
             >
                 <DisplayEffectsControls
@@ -553,7 +554,7 @@ export function AppearancePanel() {
                 <SettingRow
                     label={t('自定义右键菜单', 'Custom context menu')}
                     hint={t(
-                        '默认开启；关闭后立即恢复浏览器原生右键菜单。',
+                        '默认开启。关闭后立即恢复浏览器的原生右键菜单。',
                         'On by default. Turn it off to restore the browser context menu immediately.',
                     )}
                     layout="inline"
@@ -763,12 +764,12 @@ function FontField({
                             <p className="text-xs leading-snug text-muted-foreground">
                                 {canQuery
                                     ? t(
-                                          '可选择本机字体或输入名称；未安装时使用系统字体。',
-                                          'Choose an installed font or enter its name. Unavailable fonts fall back to the system font.',
+                                          '可选择本机字体或输入名称。字体未安装时会使用系统字体。',
+                                          'Choose an installed font or enter its name. Unavailable fonts use the system font.',
                                       )
                                     : t(
-                                          '可输入多个已安装字体，用逗号分隔；未安装时使用系统字体。',
-                                          'Enter installed font names separated by commas. Unavailable fonts fall back to the system font.',
+                                          '可输入多个已安装字体，用逗号分隔。字体未安装时会使用系统字体。',
+                                          'Enter installed font names separated by commas. Unavailable fonts use the system font.',
                                       )}
                             </p>
                         )}
@@ -820,8 +821,8 @@ function ThemeVarsPanel({
             title={t('颜色覆盖', 'Color overrides')}
             icon={Palette}
             description={t(
-                '覆盖当前配色；未设置的沿用默认值。白名单颜色变量也应用于登录页。',
-                'Override the current palette. Unset colors use the defaults. Supported color variables also apply to the sign-in page.',
+                '覆盖当前配色。未设置的颜色沿用默认值。下面列出的颜色变量也会应用到登录页。',
+                'Override the current palette. Unset colors use the defaults. The color variables below also apply to the sign-in page.',
             )}
         >
             {CSS_VAR_FIELDS.map((f) => {

@@ -36,6 +36,13 @@ export const webuiSecurityHeaders: MiddlewareHandler = async (c, next) => {
     c.res.headers.set('X-Content-Type-Options', 'nosniff');
     c.res.headers.set('Referrer-Policy', 'no-referrer');
 
+    if (
+        c.res.headers.get('Content-Type')?.startsWith('text/html') &&
+        !c.req.path.startsWith('/desktop/')
+    ) {
+        c.res.headers.set('Document-Policy', 'js-profiling');
+    }
+
     if (!c.res.headers.has('Content-Security-Policy')) {
         c.res.headers.set(
             'Content-Security-Policy',

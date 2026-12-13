@@ -4,6 +4,7 @@
 # Node / pnpm / monorepo
 node_modules/
 **/node_modules/
+*.tsbuildinfo
 dist/
 **/dist/
 /_site/
@@ -31,6 +32,8 @@ coverage/
 # deployment scratch produced by deploy/install.sh
 /deploy/nowluma/
 /deploy/.env
+.env.sentry-build-plugin
+.env.local
 
 # Windows executable build inputs/outputs
 /deploy/windows/bin/

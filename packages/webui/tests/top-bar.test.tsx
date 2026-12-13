@@ -176,7 +176,7 @@ describe('workspace navigation and management', () => {
         expect(management).toMatch(
             /<img src="(?:data:image\/svg\+xml,[^"]*|[^"]*nowluma-mark\.svg[^"]*)" alt=""/,
         );
-        expect(management).not.toContain('alt="Nowluma"');
+        expect(management).not.toContain('alt="NowLuma"');
         expect(topbar()).not.toContain('页面导航');
     });
 

@@ -33,6 +33,12 @@ export function readTutorialSurface(root: ParentNode = document): TutorialSurfac
     return {
         console: present('.demo-console main .workspace-display-title'),
         process: present(`${tutorialControl('process-detail')} .cp-facts`),
+        selectedPid:
+            Number(
+                root
+                    .querySelector(tutorialControl('process-detail'))
+                    ?.getAttribute('data-process-pid'),
+            ) || undefined,
         accountConfig: present('#config-panel-general'),
         httpConfig: present('#config-panel-httpServers'),
         logs,
@@ -41,11 +47,10 @@ export function readTutorialSurface(root: ParentNode = document): TutorialSurfac
             logs &&
             (logRows?.textContent?.includes('DEMO') ?? false),
         debug: present(tutorialControl('debug-run')),
-        appearance: present(
-            tutorialControl('motion-setting', '.demo-console [data-settings-tab="appearance"]'),
-        ),
+        appearance: present(tutorialControl('appearance-palette')),
         service: present(tutorialControl('service-port')),
-        storage: present(tutorialControl('storage-retention')),
+        storage: present(tutorialControl('storage-usage')),
+        dockerUpdate: present(tutorialControl('docker-update-command')),
         diagnostics:
             present(tutorialControl('copy-diagnostics')) &&
             present(tutorialControl('diagnostics-home')),

@@ -27,11 +27,15 @@ export function DemoApp({ api, options }: { api: DemoApi; options?: TutorialOpti
     const compactGuide = useMediaQuery('(max-width: 680px), (max-height: 640px)');
     const [guideOverride, setGuideOverride] = useState<boolean | null>(null);
     const guideOpen = guideOverride ?? (Boolean(lesson) || !compactGuide);
-    const [desktopOpen, setDesktopOpen] = useState(false);
+    const [desktop, setDesktop] = useState<ReturnType<DemoApi['desktop']>>(null);
     const [selectedStep, setSelectedStep] = useState(0);
     const [noticeKind, setNoticeKind] = useState<'blocked-link' | 'fail-next-write' | null>(null);
     const guideToggle = useRef<HTMLButtonElement>(null);
-    useSyncExternalStore(api.subscribe, () => api.tutorialRevision, () => api.tutorialRevision);
+    useSyncExternalStore(
+        api.subscribe,
+        () => api.tutorialRevision,
+        () => api.tutorialRevision,
+    );
     const client = useMemo(() => {
         // The production API client/parser runs unchanged over the fake transport.
         const client = createApiClient({ onUnauthorized: () => setEpoch((value) => value + 1) });
@@ -61,7 +65,10 @@ export function DemoApp({ api, options }: { api: DemoApi; options?: TutorialOpti
     }, [epoch]);
 
     useEffect(() => {
-        const desktop = () => setDesktopOpen(true);
+        const desktop = (event: Event) => {
+            const id = (event as CustomEvent<number | null>).detail;
+            setDesktop(api.desktop(id ?? undefined));
+        };
         const blocked = () => setNoticeKind('blocked-link');
         window.addEventListener('nowluma-demo-desktop', desktop);
         window.addEventListener('nowluma-demo-blocked-link', blocked);
@@ -70,7 +77,7 @@ export function DemoApp({ api, options }: { api: DemoApi; options?: TutorialOpti
             window.removeEventListener('nowluma-demo-desktop', desktop);
             window.removeEventListener('nowluma-demo-blocked-link', blocked);
         };
-    }, []);
+    }, [api]);
 
     const reset = () => {
         if (!lesson) {
@@ -93,7 +100,7 @@ export function DemoApp({ api, options }: { api: DemoApi; options?: TutorialOpti
         setEpoch((value) => value + 1);
         setSelectedStep(0);
         setNoticeKind(null);
-        setDesktopOpen(false);
+        setDesktop(null);
         setGuideOverride(null);
     };
 
@@ -117,10 +124,7 @@ export function DemoApp({ api, options }: { api: DemoApi; options?: TutorialOpti
     const title = lesson ? tutorialText(lesson.title, language) : APP_NAME;
     const noticeText =
         noticeKind === 'blocked-link'
-            ? t(
-                  '请在模拟器中打开控制台页面。',
-                  'Choose a console page in the simulator.',
-              )
+            ? t('请在模拟器中打开控制台页面。', 'Choose a console page in the simulator.')
             : noticeKind === 'fail-next-write' && api.failNextMutation
               ? t(
                     '已安排一次保存失败。保存任一设置即可查看反馈。',
@@ -134,13 +138,13 @@ export function DemoApp({ api, options }: { api: DemoApi; options?: TutorialOpti
             data-tutorial={lesson?.id}
             data-embed={embedded ? 'true' : undefined}
         >
-            <header className="demo-banner" aria-label={APP_NAME}>
+            <header className="demo-banner" aria-label={APP_NAME} hidden={embedded && guideOpen}>
                 <div className="demo-banner-inner">
                     <div className="demo-banner-title">
                         <img src={BRAND_LOGO_URL} alt="" width={28} height={28} />
                         <div>
                             <div className="demo-banner-caption">
-                                {t('模拟器 · 示例数据', 'Simulator · Sample data')}
+                                {t('控制台模拟器', 'Console simulator')}
                             </div>
                             <h1 title={title}>{title}</h1>
                         </div>
@@ -187,6 +191,8 @@ export function DemoApp({ api, options }: { api: DemoApi; options?: TutorialOpti
                     language={language}
                     open={guideOpen}
                     onNavigate={(route) => appRouter.history.push(route)}
+                    onClose={closeGuide}
+                    onRestart={reset}
                 />
             )}
             {!lesson && guideOpen && (
@@ -221,7 +227,11 @@ export function DemoApp({ api, options }: { api: DemoApi; options?: TutorialOpti
                             </button>
                         ))}
                     </nav>
-                    <section key={step.id} className="demo-step-detail" aria-labelledby="demo-step-title">
+                    <section
+                        key={step.id}
+                        className="demo-step-detail"
+                        aria-labelledby="demo-step-title"
+                    >
                         <h3 id="demo-step-title">{tutorialText(step.title, language)}</h3>
                         <p>{tutorialText(step.description, language)}</p>
                         {step.id === 'setup' && (
@@ -241,13 +251,13 @@ export function DemoApp({ api, options }: { api: DemoApi; options?: TutorialOpti
                             className="demo-button demo-primary-button"
                             onClick={() => navigate(step.route)}
                         >
-                            {t('打开操作页', 'Open page')} <ArrowRight aria-hidden="true" />
+                            {t('前往这一步', 'Go to step')} <ArrowRight aria-hidden="true" />
                         </button>
                         {step.id === 'desktop' && (
                             <button
                                 type="button"
                                 className="demo-button"
-                                onClick={() => setDesktopOpen(true)}
+                                onClick={() => setDesktop(api.desktop())}
                             >
                                 <Monitor aria-hidden="true" />{' '}
                                 {t('打开模拟桌面', 'Open mock desktop')}
@@ -266,7 +276,7 @@ export function DemoApp({ api, options }: { api: DemoApi; options?: TutorialOpti
                             }
                         >
                             <option value="setup">{t('首次设置', 'First setup')}</option>
-                            <option value="ready">{t('在线示例', 'Ready account')}</option>
+                            <option value="ready">{t('已识别账号', 'Account detected')}</option>
                             <option value="offline">{t('离线', 'Account offline')}</option>
                             <option value="failure">{t('接口错误', 'API failure')}</option>
                         </select>
@@ -325,36 +335,41 @@ export function DemoApp({ api, options }: { api: DemoApi; options?: TutorialOpti
                 <App key={epoch} client={client} autoFocusPassword={!embedded} />
             </div>
             <Modal
-                open={desktopOpen}
-                onClose={() => setDesktopOpen(false)}
-                title={t('QQ 桌面示例', 'QQ desktop example')}
-                description={t(
-                    '选择下方操作以识别示例账号 10001。',
-                    'Use the control below to detect sample account 10001.',
-                )}
-                maxWidth={512}
+                open={!!desktop}
+                onClose={() => setDesktop(null)}
+                title={desktop?.title ?? t('QQ 桌面', 'QQ desktop')}
+                maxWidth={420}
             >
-                <div className="demo-desktop">
-                    <Monitor size={44} aria-hidden="true" />
-                    <strong>{t('QQ 桌面示例', 'QQ desktop example')}</strong>
-                    <p>{t('账号识别', 'Account detection')}</p>
-                    <span>{t('账号', 'Account')} 10001 · DEMO 小光</span>
-                </div>
-                <Button
-                    onClick={() => {
-                        api.scan();
-                        setDesktopOpen(false);
-                        navigate('/processes');
-                    }}
-                >
-                    {t('模拟扫码', 'Simulate scan')}
-                </Button>
-                <p className="text-xs text-muted-foreground">
-                    {t(
-                        '下一步：在进程页对 4242 点「加载」，再完成此账号的内核选择。',
-                        'Next: choose Load for process 4242, then confirm the kernel choice for this account.',
-                    )}
-                </p>
+                {desktop && (
+                    <div className="demo-desktop">
+                        <Monitor size={34} aria-hidden="true" />
+                        <strong>{desktop.account.nickname}</strong>
+                        <span>
+                            QQ {desktop.account.uin} · PID {desktop.pid}
+                        </span>
+                        <p>
+                            {desktop.online
+                                ? t('已登录', 'Signed in')
+                                : t(
+                                      '扫码后，在进程列表选择这个账号，点「加载」。',
+                                      'After scanning, select this account in the process list and choose Load.',
+                                  )}
+                        </p>
+                        <Button
+                            onClick={() => {
+                                if (!desktop.online) api.scan(desktop.id);
+                                setDesktop(null);
+                                if (!lesson) closeGuide();
+                                if (appRouter.state.location.pathname !== '/processes')
+                                    appRouter.history.push('/processes');
+                            }}
+                        >
+                            {desktop.online
+                                ? t('查看会话', 'View session')
+                                : t('模拟扫码', 'Simulate scan')}
+                        </Button>
+                    </div>
+                )}
             </Modal>
         </div>
     );

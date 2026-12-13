@@ -19,6 +19,18 @@ const legacyHeadingIds = JSON.parse(
 export const markdownOptions = {
   headers: { level: [1, 2, 3, 4, 5, 6] },
   config(md) {
+    const image = md.renderer.rules.image;
+    md.renderer.rules.image = (tokens, index, options, env, renderer) => {
+      const token = tokens[index];
+      const src = token.attrGet('src');
+      const rendered = image(tokens, index, options, env, renderer);
+      if (!src?.startsWith('/images/tutorials/') || !src.endsWith('.png')) return rendered;
+      const dark = src.replace(/\.png$/, '-dark.png');
+      const sourceUrl = `${DOCS_BASE}${dark.replace(/^\/+/, '')}`;
+      const source = `<source media="(prefers-color-scheme: dark)" data-theme-srcset="${md.utils.escapeHtml(sourceUrl)}" type="image/png">`;
+      return `<picture class="tutorial-theme-picture">${source}${rendered}</picture>`;
+    };
+
     const headingOpen = md.renderer.rules.heading_open;
     md.renderer.rules.heading_open = (tokens, index, options, env, renderer) => {
       // Only the published IDs that differ from VitePress are retained.

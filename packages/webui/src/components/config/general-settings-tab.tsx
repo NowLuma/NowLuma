@@ -33,8 +33,8 @@ export function GeneralSettingsTab({ config, onChange }: GeneralSettingsTabProps
                 <SettingRow
                     label={t('登录时同步云端历史', 'Sync cloud history at login')}
                     hint={t(
-                        '下次登录或重启生效。每次最多同步 3 个群和 3 个好友，各 20 条；自动请求间隔至少 2 秒。仅写入本地历史，不重放事件、不改变已读状态。',
-                        'Takes effect at next login or restart. Syncs up to 20 messages each for 3 groups and 3 friends, with at least 2 seconds between automatic requests. Updates local history only, without replaying events or changing read state.',
+                        '下次登录或重启后生效。每次最多同步 3 个群和 3 个好友的最近 20 条消息，自动请求间隔至少 2 秒。同步会更新本地历史，已读状态保持原样。',
+                        'Takes effect at the next login or restart. Syncs up to the latest 20 messages for 3 groups and 3 friends, with at least 2 seconds between automatic requests. The sync updates local history and leaves read state unchanged.',
                     )}
                     layout="inline"
                 >
@@ -57,8 +57,8 @@ export function GeneralSettingsTab({ config, onChange }: GeneralSettingsTabProps
                 <SettingRow
                     label={t('启用状态回复', 'Enable status reply')}
                     hint={t(
-                        '任何人均可触发。关闭后完全不响应。',
-                        'Anyone can trigger a reply. When disabled, no reply is sent.',
+                        '任何成员都可以触发。关闭后不再回复。',
+                        'Any member can trigger a reply. When disabled, no reply is sent.',
                     )}
                     layout="inline"
                 >
@@ -94,8 +94,8 @@ export function GeneralSettingsTab({ config, onChange }: GeneralSettingsTabProps
                 <SettingRow
                     label={t('回复冷却（秒）', 'Reply cooldown (seconds)')}
                     hint={t(
-                        '同一会话在冷却期间不重复回复。0 表示不限。',
-                        'Only one reply per conversation during the cooldown. Use 0 for no cooldown.',
+                        '同一会话在冷却时间内只回复一次。0 表示不设冷却。',
+                        'One reply per conversation during the cooldown. Use 0 for no cooldown.',
                     )}
                     layout="stack"
                 >
@@ -120,8 +120,8 @@ export function GeneralSettingsTab({ config, onChange }: GeneralSettingsTabProps
                 <SettingRow
                     label={t('拦截已命中的消息', 'Intercept matching messages')}
                     hint={t(
-                        '不再转发给下游 Bot，仍会回复并记录。',
-                        'Keep replying and logging, but do not forward matching messages to downstream bots.',
+                        '不转发给下游 Bot，仍会回复并记录。',
+                        'Keep replying and logging without forwarding matching messages to downstream bots.',
                     )}
                     layout="inline"
                 >

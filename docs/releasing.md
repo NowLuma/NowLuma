@@ -1,8 +1,8 @@
 # 发行流程
 
 本仓库使用 `main` 与功能分支，不使用 `dev`、Promote 工作流或自动关闭 PR 的策略。
-发行由推送到 `main` 的 `vX.Y.Z` tag 触发；`.github/workflows/release.yml` 先在草稿发行中
-汇总并校验全部产物，最后才对外发布。
+推送 `vX.Y.Z` 标签触发 `.github/workflows/release.yml`。标签指向的提交须在 `main` 的历史中。
+工作流先核对草稿中的五个附件，再上传 `SHA256SUMS`，重新下载并比对清单与每个文件的摘要，最后公开发行。
 
 ## 1. 准备版本
 
@@ -38,7 +38,7 @@ pnpm release 2.5.0
 3. `node tools/ci-check.mjs` —— `ci.yml` `verify` 作业的同一组命令。本机缺少 `bash` 或
    `docker` 时这些门禁会明确标记 NOT RUN，它们仍由 CI 执行；
 4. 创建 `v2.5.0` tag 并推送。已存在的 tag 不会被移动；中断后重跑同一命令会继续；
-5. 用 `gh` 等待 `Nowluma Release` 工作流，并确认发行已发布（不是草稿）且带 `SHA256SUMS`。
+5. 用 `gh` 在 `origin` 的推送目标按标签和提交查找 `Nowluma Release` 工作流，等待发行公开并确认附件包含 `SHA256SUMS`。
 
 参数：
 
@@ -98,7 +98,7 @@ hook 接入与真实 QQ 登录在该 smoke 中是 **NOT RUN**；历史 CI 通过
   GitHub 发行仍是草稿时就已可见；稳定版的 `:latest` 只在 `publish` 作业校验完
   `SHA256SUMS` 之后才移动。
 - Linux 包、Windows 产物与容器镜像都通过 `actions/attest-build-provenance` 生成构建来源证明。
-- Docker Hub 是可选镜像源：配置凭据后，发布作业把同一摘要推送到 `docker.io/wsxyt/nowluma:<version>`，并验证可匿名拉取 Linux/amd64 镜像。通过验证后更新 Docker Hub 的 `:latest`（包括预发布版）；向导首次安装固定拉到的摘要，重跑不会自动切换版本。
+- 配置 Docker Hub 后，发布作业把同一摘要推送到 `docker.io/wsxyt/nowluma:<version>`，并验证 Linux/amd64 镜像可匿名拉取。只有正式版会更新 Docker Hub 和 GHCR 的 `:latest`。预发布版使用独立版本标签。
 - 不发布 npm 包。发行说明取自 `CHANGELOG.md` 的对应版本小节。
 - Windows exe 没有代码签名，发行说明与文档都不应声称已签名。
 - 归档重新打开后会校验 `release.json`、`LICENSE`、`LICENSING.md`、`EULA.md` 与 `PRIVACY.md`；更新包不能缺少这些文件。
@@ -110,6 +110,8 @@ hook 接入与真实 QQ 登录在该 smoke 中是 **NOT RUN**；历史 CI 通过
 - 首次推送镜像后，在 Packages 中把 `nowluma` 容器包设为 public（或按需限制访问）。
   版本化 tag 在发行草稿阶段即可见，`:latest` 要等 `publish` 校验通过后才更新。
 - 如需发布官方 Docker Hub 镜像，在 `NowLuma/NowLuma` 创建 `dockerhub-release` 环境，将部署范围限制为 `v*` 标签。设置 Actions 环境变量 `DOCKERHUB_USERNAME` 和具有 `wsxyt/nowluma` 推送权限的环境密钥 `DOCKERHUB_TOKEN`，并确保 Docker Hub 仓库公开。两项都不配置时跳过 Hub；只配置一项会阻止发行。只有对应版本的匿名拉取验证通过后，才把它列为安装向导可用版本。
+- 官方构建从 Actions 仓库变量读取 `SENTRY_DSN`（服务端）、`SENTRY_FRONTEND_DSN`（控制台）、`POSTHOG_PUBLIC_KEY` 和 `POSTHOG_HOST`。PostHog 使用项目所在区域的事件接收地址。
+- 将源码映射上传凭据 `SENTRY_AUTH_TOKEN` 保存为 Actions 仓库密钥。构建时分别上传到 `xyteam/nowluma-server` 和 `xyteam/nowluma-frontend`。发行布局检查会拦截产物目录中残留的 `.map` 文件。
 - 保护 `main`：要求 `Nowluma PR / pr-check`、`Nowluma CI / verify`、
   `Nowluma CI / docker`、`Nowluma CI / windows` 通过。
 - 保护 `v*` tag，只有维护者能创建；发行作业不会移动已存在的 tag。

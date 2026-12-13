@@ -25,6 +25,8 @@ describe('neutral appearance defaults', () => {
         expect(CONTEXT_DEFAULT_APPEARANCE).toBe(DEFAULT_APPEARANCE);
         expect(UI_APPEARANCE_CACHE_KEY).toBe('nowluma_ui_appearance');
         expect(DEFAULT_APPEARANCE.accentPreset).toBe('neutral');
+        expect(DEFAULT_APPEARANCE.mode).toBe('system');
+
         expect(DEFAULT_APPEARANCE.accentCustom).toBe('#111111');
         expect(DEFAULT_APPEARANCE.background.color).toBe('#ffffff');
     });

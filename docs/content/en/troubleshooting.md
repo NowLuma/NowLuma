@@ -1,25 +1,25 @@
 ---
 title: Troubleshooting
-description: Locate login, QQ attach, account-kernel, desktop, bot, data and UI problems, and recover without deleting data or faking success.
+description: Locate login, QQ attach, account confirmation, desktop, bot, data and UI problems, and recover without losing data.
 tutorial: troubleshooting
 ---
 
 # Troubleshooting
 
-Identify which layer is failing, capture the original error, and change one thing at a time.
+Identify which layer is failing. Keep the original error and change one thing at a time.
 
 ![Runtime directories and deployment diagnostics](/images/tutorials/deployment-diagnostics.png)
 
 ## Where to look
 
-| Symptom                                         | Start                                                             |
-| ----------------------------------------------- | ----------------------------------------------------------------- |
-| Console unreachable or login fails              | “Login and console”; [Access and network](access-network.md)      |
-| No QQ, attach fails, new kernel acknowledgement | “QQ sessions and account kernel”; [QQ sessions](qq-connection.md) |
-| Desktop blank or disconnected                   | “Desktop”                                                         |
-| Bot receives nothing                            | “Bot connections”; [Bot connections](onebot-config.md)            |
-| Messages, logs or databases                     | “Data and storage”; [Run log](logs.md)                            |
-| Layout or animation problems                    | “Pages and appearance”                                            |
+| Symptom                                        | Start                                                                   |
+| ---------------------------------------------- | ----------------------------------------------------------------------- |
+| Console unreachable or sign-in fails           | “Login and console”, [Access and network](access-network.md)             |
+| No QQ, attach fails, new account confirmation  | “QQ sessions and account confirmation”, [QQ sessions](qq-connection.md) |
+| Desktop blank or disconnected                  | “Desktop”                                                               |
+| Bot receives nothing                           | “Bot connections”, [Bot connections](onebot-config.md)                   |
+| Messages, logs or databases                    | “Data and storage”, [Logs](logs.md)                                     |
+| Layout or animation problems                   | “Pages and appearance”                                                  |
 
 Run first:
 
@@ -28,85 +28,83 @@ nowluma doctor
 nowluma logs
 ```
 
-On an older install without `nowluma`, use `bash deploy/manage.sh doctor` and `bash deploy/manage.sh logs`. For native installs, check the startup terminal and `logs/`.
+For native installs, check the startup terminal and `logs/`.
 
 ## Login and console
 
-- **`nowluma` not found**: older or unregistered install. Rerun the installer with the existing directory, or keep using `bash deploy/manage.sh`; for non-root installs add `~/.local/bin` to `PATH`, or rerun the wizard with `NOWLUMA_BIN_DIR` set to another directory.
-- **Stuck at `初始化中…`**: service not running, port conflict, or `/api/` rewritten by a proxy.
-- **`登录失败`**: use the console access password, not the QQ password; if 2FA is on, supply the code or recovery code.
-- **`协议状态加载失败`**: notice state cannot be confirmed and entry is refused. Check `/api/agreements`, proxy rewrites and server time, then `重新加载`.
-- **Logged out immediately**: rewritten cookies, Host/protocol mismatch, clock skew, or another session’s password change expired yours.
-- **Forgot password / lost 2FA**: back up and reset `config/webui.json` per [First run](first-run.md#forgot-password-or-lost-2fa); 2FA and sessions are cleared.
+- **`nowluma` not found**. Sign in as the user who installed NowLuma and add the command directory to `PATH`. For non-root installs the default is `~/.local/bin`.
+- **Stuck at `初始化中…`**: the service is not running, the port conflicts, or a proxy rewrites `/api/`. Check the process, port and proxy.
+- **`登录失败`**: use the console access password. If 2FA is on, enter the code or a recovery code.
+- **`协议状态加载失败`**: the console cannot confirm the notice state, so it blocks entry. Check `/api/agreements`, proxy rewrites and server time, then click `重新加载`.
+- **Signed out immediately**: rewritten cookies, Host or protocol mismatch, or clock skew. A recent password change also expires other sessions.
+- **Forgot password or lost 2FA**: back up and reset `config/webui.json` with the [recovery steps](first-run.md#forgot-password-or-lost-2fa). 2FA and sessions are cleared.
 
-## QQ sessions and account kernel
+## QQ sessions and account confirmation {#qq-sessions-and-account-kernel}
 
-| Symptom                                    | Cause and action                                                                                     |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `未检测到可加载 QQ 主进程`                 | Open and log in to QQ, then refresh; Docker needs `/proc`, `SYS_PTRACE` and matching users           |
-| Stuck at `加载中`                          | Check native component architecture and permissions once an error appears                            |
-| Stuck at `等待连接`                        | Use `刷新管道`; then check ports, permissions and the log                                            |
-| Stuck at `等待登录`                        | Complete login inside QQ, then `已登录，检查状态`                                                    |
-| Online but no bot messages                 | Check endpoints and tokens in [Bot connections](onebot-config.md)                                    |
-| Kernel dialog does not open                | No real UIN recognized; log in to QQ first, then choose the account                                 |
-| Asked to confirm again                     | Confirm for the current UIN and risk version                                                        |
-| `重写内核` unavailable                     | Use the compatibility kernel; see [Roadmap](planned.md#rewrite-kernel)                               |
-| Saved kernel choice but not attached       | Press `加载`; see [when auto-connect applies](qq-connection.md#saving-is-not-attaching)              |
-| Local account differs from channel account | Check which account is signed in to QQ, then retry                                                   |
-| Unload failed                              | Restart QQ as prompted; configuration and QQ data remain                                             |
+| Symptom                                    | Cause and action                                                                                      |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `No eligible QQ process detected`                 | Open and sign in to QQ, then click `刷新`. On Docker, also check `/proc`, `SYS_PTRACE` and matching users |
+| Stuck at `加载中`                          | Once an error appears, check the native component architecture and permissions                        |
+| Stuck at **Waiting for connection**                        | Use `Refresh connection` to reconnect. If it still fails, check ports, permissions and the log                    |
+| Stuck at `等待登录`                        | Complete sign-in inside QQ, then click `已登录，检查状态`                                               |
+| Online but no bot messages                 | Check endpoints and tokens in [Bot connections](onebot-config.md)                                      |
+| Confirmation dialog does not open          | No actual UIN recognised. Sign in to QQ first, then click `加载` again                                  |
+| Asked to confirm again                     | New account or updated risk disclosure. Confirm for the current UIN and risk version                   |
+| Local account differs from channel account | Check which account is signed in to QQ, then retry                                                     |
+| Unload failed                              | Restart QQ as prompted. Configuration and QQ data stay in place                                        |
 
-If you unloaded a process, press `加载` to resume it.
+If you unloaded a process, click `加载` to connect it again.
 
 ## Desktop
 
-- **Entry missing**: check [the server's desktop gateway](qq-connection.md#open-qq-desktop) or use the local QQ window on a native install.
-- **Blank/unreachable**: valid console session, onboarding complete, and `/desktop/` plus WebSocket preserved by the proxy.
-- **Authentication fails**: the desktop reuses the console session; no separate VNC password is entered.
-- **QQ does not auto-login**: QQ behaviour. Check the full HOME volume, QQ auto-login setting and server session; see [manual verification](data-backup.md#qq-persistence-and-manual-verification).
+- **Entry missing**: check [the server's desktop gateway](qq-connection.md#open-qq-desktop). A native install uses the local QQ window.
+- **Blank or unreachable**: confirm the console session is valid, onboarding is complete, and the proxy keeps `/desktop/` and the WebSocket upgrade.
+- **Authentication fails**: the desktop uses the console session, with no separate VNC password. Sign in again after logout or a password change.
+- **QQ does not auto-login**: QQ controls this. Check the full HOME volume, the QQ auto-login setting and the server session. See [manual verification](data-backup.md#qq-persistence-and-manual-verification).
 
 ## Bot connections
 
-- **Cannot connect**: enabled, address, port, path and token. Copied addresses exclude tokens.
-- **`未启用`**: turn the toggle on; deleting is not pausing.
-- **`应用失败`**: saved but hot reload failed; read the hover error and log, fix, save again.
-- **Token change dropped bots**: expected; update and reconnect them.
-- **Saved while offline**: shows `已保存，下次连接时应用`; verify after attach.
-- **Multiple accounts**: assign a distinct port to each listener.
+- **Cannot connect**: check that the connection is enabled and that the address, port, path and token match the copied values. Copied addresses leave out the token, so enter it separately.
+- **`未启用`**: turn on the row's switch. To remove the connection, delete the row.
+- **`应用失败`**: the configuration saved but hot reload failed. Read the hover error and log, fix the issue and save again.
+- **Token change dropped bots**: old connections stop working. Update them with the new token and reconnect.
+- **Saved while offline**: the row reads `已保存，下次连接时应用`. Verify after the account connects.
+- **Multiple accounts**: give each listener its own port.
 
 ## Data and storage
 
-- **Disk full**: inspect Storage usage, clean logs or inactive temporary data; never delete QQ HOME.
-- **Database preparing**: wait for migration; failures preserve files and retry. Do not start multiple instances.
-- **Corrupt configuration**: the program reports and preserves it; restore from backup, do not overwrite with defaults.
-- **QR scan required after restart**: complete the verification in QQ.
-- **Accounts missing after upgrade**: volumes/directories mounted, UID consistent, no `down -v`.
-- **Still on the old version after updating**: run `nowluma update 2.6.1` to switch versions. Without a version, `nowluma update` reapplies the saved image. If startup fails, run `nowluma start` to restore the previous image and check `nowluma logs`.
+- **Disk full**: check Storage usage, then clean logs or inactive temporary data. Keep QQ HOME.
+- **Database preparing**: wait for migration. On failure, read the error, and the program keeps the files and retries automatically. Do not start multiple instances.
+- **Corrupt configuration**: the program reports the error and preserves the file. Restore from a backup instead of overwriting it with defaults.
+- **QR scan required after restart**: complete verification in the QQ window.
+- **Accounts missing after upgrade**: check that volumes or directories are still mounted, UID matches, and `down -v` was not used.
+- **Still on the old version after updating**. Run `nowluma update` and check the pull and startup results. For older scripts, use the [one-time upgrade](install-docker.md#upgrade) first.
 
 ## Pages and appearance
 
-- **Broken layout**: `恢复默认`; it resets layout only.
-- **Navigation item missing**: `工作台` and `偏好设置` cannot be hidden; restore others under `工作区管理` → `调整导航`.
+- **Broken layout**: go to **Dashboard → Edit layout → Restore defaults**.
+- **Navigation item missing**: **Dashboard** and **Settings** stay visible. Restore other pages under **Workspace management → Edit navigation**.
 - **Page broken**: append `?safe-mode=1` to disable custom CSS temporarily.
-- **Too much animation**: try `减弱动效` and `关闭全部动效`; the system reduced-motion setting wins.
-- **Still slow in low mode**: try removing the wallpaper, reducing widgets, or using a lighter browser.
-- **Low contrast**: enable high contrast; a low-contrast accent offers a reset.
+- **Too much animation**: try `减弱动效` and `关闭全部动效`. The system reduced-motion setting takes priority.
+- **Still slow in low mode**: remove the wallpaper, reduce widgets, or use a lighter browser.
+- **Low contrast**: enable high contrast. A low-contrast accent offers a reset.
 
 ## Logs and debug
 
-- Stream `未连接`: check service/network, press refresh; already-read entries remain.
-- Missing events: clear search, check level filters and auto-scroll.
-- TRACE export fails: TRACE enabled, file exists, disk writable.
-- **Debug call fails**: record the error. Before retrying a write, verify whether it already took effect.
+- Stream `未连接`: check the service and network, then click refresh. Entries already read stay visible.
+- Missing events: clear the search, then check level filters and auto-scroll.
+- TRACE export fails: confirm TRACE is enabled, the file exists and the disk is writable.
+- **Debug call fails**: keep the error text. Before retrying a write, check whether the first call already took effect.
 
 ## Recovery matrix
 
 | Action                          | Scope                                      | Reversible?                                  |
 | ------------------------------- | ------------------------------------------ | -------------------------------------------- |
-| `恢复默认` layout               | Widget layout and settings                 | Re-editable; old layout not restored         |
-| `重置全部` UI config            | Appearance, layout, navigation, custom CSS | Not reversible; accounts/messages unaffected |
-| Remove `config/webui.json`      | Password, 2FA, sessions                    | Restorable from backup; account data remains |
-| Clean account database category | Selected messages/media/reactions          | Irreversible; back up first                  |
-| `down -v` / delete volumes      | All program data and QQ HOME               | Irreversible; never for upgrades             |
-| Unload QQ injection             | Current session disconnects                | Re-attachable; config/data remain            |
+| `恢复默认` layout               | Connection overview layout and widgets     | Can edit again, old layout is not restored   |
+| `重置全部` UI config            | Appearance, layout, navigation, custom CSS | Not reversible, accounts and messages remain |
+| Remove `config/webui.json`      | Password, 2FA, sessions                    | Restorable from backup, account data remains |
+| Clean account database category | Selected messages/media/reactions          | Irreversible, back up first                  |
+| `down -v` / delete volumes      | All program data and QQ HOME               | Irreversible, never for upgrades             |
+| Unload QQ injection             | Current session disconnects                | Can load again, config and data remain       |
 
-Before using a recovery action that changes data, stop the service and [check your backup](data-backup.md#backup).
+Before a recovery action that changes data, stop the service and [check your backup](data-backup.md#backup).

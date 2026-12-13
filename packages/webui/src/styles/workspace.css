@@ -997,7 +997,7 @@ html[data-contrast='high'] .workspace-paper-pattern {
   flex: 1;
   gap: clamp(48px, 8vw, 96px);
   width: 100%;
-  max-width: 960px;
+  max-width: 1120px;
   margin-inline: auto;
   padding: 32px 32px 56px;
 }
@@ -1014,11 +1014,12 @@ html[data-contrast='high'] .workspace-paper-pattern {
 
 .workspace-auth-identity {
   width: 100%;
-  max-width: 240px;
+  max-width: 280px;
 }
 
 .workspace-auth-artwork {
   position: relative;
+  width: min(100%, 176px);
   aspect-ratio: 5 / 7;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -1083,7 +1084,7 @@ html[data-contrast='high'] .workspace-paper-pattern {
 .workspace-auth-statement {
   margin-top: 12px;
   font-family: var(--font-sans);
-  font-size: clamp(24px, 2.5vw, 32px);
+  font-size: clamp(23px, 2.1vw, 28px);
   font-weight: 500;
   letter-spacing: -0.025em;
   line-height: 1.35;

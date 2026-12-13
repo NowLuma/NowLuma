@@ -1,87 +1,90 @@
 ---
 title: First run
-description: From the splash and console password through 2FA, the notices step and setting a new password, to the first account entry point.
+description: From the splash, console password and 2FA through the notices, a new password and display effects, to your first QQ account.
 tutorial: first-run
 ---
 
 # First run
 
-Have the initial access password from the installer or startup log ready. To practise first, select **Load simulator** and use the credentials shown there.
+Start NowLuma and open the console address. Sign in with the initial password from the installer or startup log, then complete up to three setup steps. To practise first, select **Load simulator** above.
+
+The first visit checks the access password, then walks through **Usage and privacy**, **Set an access password** and **Display effects**. Setup ends with **Save and open dashboard**. Progress and errors appear next to the current step.
 
 ![First-run notices and the unchecked confirmation control](/images/tutorials/first-run.png)
 
-The first visit checks the console password, then completes four browser-based stages: notices, password, display effects and account kernel.
-
-Setup shows progress and errors next to the step you’re completing.
-
 ## Splash
 
-The centre shows a **Starting…** screen with skeleton placeholders while the app checks the local session and backend.
+**Starting…** with skeleton placeholders means the app is checking the local session and backend. The sign-in page usually follows within a few seconds.
 
-If it never leaves this screen: confirm the service is running (`nowluma logs` in Docker; `bash deploy/manage.sh logs` on older installs), the port is free, and a reverse proxy preserves `/api/`. See [Troubleshooting](troubleshooting.md).
+If it stays on this screen, confirm the service is running, the port is free, and the reverse proxy keeps `/api/`. In Docker, run `nowluma logs`. See [Troubleshooting](troubleshooting.md).
 
 ## Login
 
-On **Sign in to the workspace**, enter the initial **Access password** from Nowluma and select **Open workspace**. After setup, sign in with the password you choose here. Use the QQ window for QQ credentials.
+On **Sign in to the workspace**, enter the access password and select **Open workspace**. After setup, use the new password you choose here. Complete QQ passwords and QR scans inside the QQ window.
 
 ## Two-factor authentication
 
-When 2FA is enabled, a correct password also needs a one-time code:
+When 2FA is enabled, a correct password also needs a one-time code.
 
-| Control                             | Use                                                                     |
-| ----------------------------------- | ----------------------------------------------------------------------- |
-| **Verification code**               | Six-digit authenticator code; paste the whole code into any cell        |
-| **Use a recovery code**             | Switch to a one-time recovery code; hyphens are ignored                 |
-| **Use a verification code instead** | Switch back to the six-digit code                                       |
-| **Recovery code**                   | Each code works once; check the remaining count under account settings. |
+| Control                             | Use                                                                  |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| **Verification code**               | Six-digit authenticator code. Paste the whole code into any cell     |
+| **Use a recovery code**             | Switch to a one-time recovery code. Hyphens are ignored              |
+| **Use a verification code instead** | Switch back to the six-digit code                                    |
+| **Recovery code**                   | Each code works once. The remaining count is under account settings. |
 
-If a second factor is rejected, correct the incorrect character without clearing the rest of the input.
+A wrong code shows an error and keeps the digits you have already entered.
 
 ## Link login
 
-Append `?token=<access password>` to sign in without typing the password. The console strips the parameter from the address bar before trying to sign in. If 2FA is enabled, enter the verification code as usual. Keep the link private and use an [SSH tunnel or HTTPS](access-network.md) for remote access.
+Append `?token=<access password>` to sign in without typing the password. The console removes the parameter from the address bar before trying to sign in. If 2FA is enabled, enter the verification code as usual.
+
+The link contains the access password, so keep it as private as the password itself. For remote access, use an [SSH tunnel or HTTPS](access-network.md).
 
 ## Reading notices and setting a password
 
-After login, **Complete first-time setup** guides you through the notices, a new access password, display effects and the account kernel.
-
-**Choose a connection kernel** is a pre-connection step for saving a detected QQ account's kernel choice. If no account is detected, select **Continue** and choose later after signing into QQ.
+After login, **First-time setup** arranges the steps as **Usage and privacy**, **Set an access password** and **Display effects**, starting from the first step that still needs work.
 
 ### Reading the notices
 
-- Switch between the Usage Notice and Privacy Notice under **Notices**. Each shows its **Version** and **Effective** date.
-- **Confirm and continue** becomes available only after you select **I have read the Usage Notice and Privacy Notice**.
-- **Exit** returns to sign-in without recording an acknowledgement. If the notices fail to load, refresh and try again; if submission fails, the screen stays open with the error.
+The step is labelled **Usage and privacy**. Its heading reads **Read the Usage Notice and Privacy Notice**.
 
-This is an acknowledgement that you read the notices, not consent to an extra commercial contract. It does not change the GPL licence or add obligations.
+- Under **Notices**, switch between the Usage Notice and Privacy Notice. Each shows its version and effective date.
+- **Confirm and continue** becomes available after you select **I have read the Usage Notice and Privacy Notice**. The notice version appears below the checkbox.
+- **Exit** returns to sign-in without recording an acknowledgement. If the notices fail to load, refresh the page. If submission fails, the screen keeps the error.
+
+This step records that you read the notices. The GPL licence and your obligations stay the same.
 
 ### Setting the access password
 
-- Under **Set a new access password**, enter the new password in both **New password** and **Confirm new password**. The current password is the one you just used to sign in; you do not enter it again.
-- Choose a different password with at least 10 characters and no whitespace. Uppercase, lowercase and symbols are strength suggestions. You can save when the two entries match, even if not every suggestion is green.
-- **Save and continue** invalidates other sessions. This browser receives a rotated session and continues to display effects and choose the account kernel.
-- Reopening the wizard under developer settings is a rehearsal. **Finish rehearsal** does not change the password or notice record.
+- The heading is **Set a new access password**. The password you just used is the current one, so the page asks only for **New password** and **Confirm new password**.
+- Use at least 10 characters, no whitespace, and a password different from the current one. Uppercase and symbol hints are guidance. The save button works when both entries match.
+- After **Save and continue**, other sessions expire. This browser receives a new session and continues to display effects.
+- Opening the wizard again from developer settings starts a rehearsal. **Finish rehearsal** leaves the real password and notice record untouched.
 
 ### Display effects
 
-Choose **Motion** (**On** or **Off**) and **Glass material** (**Full glass** or **Frosted glass**), then select **Save and continue**. Neither choice is preselected. The preview changes immediately; the next stage opens only after the server confirms the save.
+Choose **Motion** (**On** or **Off**) and **Glass material** (**Full glass** or **Frosted glass**), then select **Save and open dashboard**. Neither choice is preselected. The preview updates immediately, and the Connection overview opens after the server confirms the save.
 
-Motion-off retains static glass. Frosted quality reduces refraction cost without changing motion. System reduced-motion, reduced-transparency and high-contrast settings remain accessibility constraints. Developer replay previews locally, restores the previous presentation on exit, and never saves appearance.
+Turning motion off keeps static glass. Frosted glass reduces refraction cost without changing the motion choice. System reduced-motion, reduced-transparency and high-contrast settings still apply. A rehearsal only previews the choices and restores the previous settings when you exit.
 
 ## What happens next
 
-1. The workspace connection workflow asks you to open or log in to QQ.
-2. In **QQ sessions**, select a process and press **Load**.
-3. On the first connection for that account, **Choose a connection kernel** opens. Select the option that uses the bundled native components, check the risk acknowledgement, and press **Confirm and connect**. See [QQ sessions](qq-connection.md).
-4. Once the account is online, add an HTTP or WebSocket endpoint in **Bot connections**.
+The Connection overview now shows the next step.
 
-Use **Open QQ desktop** when the server provides a same-origin desktop. It reuses the current console session without asking for a separate VNC password. This control is not available on native Windows.
+1. Open QQ and sign in. When the workflow says **Open QQ and sign in first**, select **I’ve opened QQ** to check again.
+2. Open **QQ sessions**, select the process and choose **Load**.
+3. The first **Load** opens **Confirm account connection**. Check the account, read the risk notice, select **I understand the risks of connecting this account**, then choose **Confirm and connect**. Continue when the state reaches **Online**. See [QQ sessions](qq-connection.md).
+4. Open **Bot connections** and add an HTTP or WebSocket connection for this account.
+5. When the workflow says **Connection ready**, select **Logs** to check messages.
+
+In Docker, select **Open QQ desktop** to sign in to QQ from the browser. On Windows and Linux Lite, open QQ on the computer running NowLuma. To add another account, see [Multiple QQ accounts](multi-qq.md).
 
 ## Forgot password or lost 2FA
 
-There is one local account and no email recovery. Reset only when you genuinely cannot sign in: this removes 2FA and existing sessions. Leave other configuration and QQ HOME intact.
+The console has one local account and no email recovery. Reset only when you cannot sign in. The reset removes 2FA and existing sessions. Other settings and QQ HOME stay in place.
 
-For **Docker installations**, configuration lives in a named volume, not the repository's `config/` directory. Stop the service from its installation directory, then mount the same volume with the original Compose configuration and retain the authentication file:
+For a **Docker installation**, configuration lives in a named volume, not the repository's `config/` directory. Stop the service from its installation directory, then mount the same volume with the original Compose configuration and keep the authentication file:
 
 ```bash
 nowluma stop
@@ -98,25 +101,24 @@ nowluma start
 nowluma logs
 ```
 
-On an older install without the `nowluma` command, use the matching `bash deploy/manage.sh` commands instead of `nowluma stop`, `nowluma start` and `nowluma logs`.
+For a **native runtime**, stop NowLuma with Ctrl+C. In the runtime directory that contains `index.mjs`, rename `config/webui.json` to an unused backup name, then start normally. The Windows executable's runtime is `%LOCALAPPDATA%\Nowluma`.
 
-For a **native runtime**, stop Nowluma with Ctrl+C. In the actual runtime directory containing `index.mjs`, rename `config/webui.json` to an unused backup name, then start normally. The Windows executable's runtime is under `%LOCALAPPDATA%\Nowluma`; do not edit an unused copy in Downloads.
-
-Read the startup log for the new initial password and complete first-run setup. Keep the old file. To roll back, stop the service before restoring its original name; its old password, 2FA and sessions return too. `NOWLUMA_WEBUI_BOOTSTRAP_PASSWORD` only supplies an initial password when `webui.json` is absent; it does not override existing authentication.
+Read the startup log for the new initial password and complete first-run setup. Keep the old file. To roll back, stop the service, restore the original filename, and the old password, 2FA and sessions return with it. `NOWLUMA_WEBUI_BOOTSTRAP_PASSWORD` supplies an initial password only when `webui.json` is absent. It does not override existing authentication.
 
 ## Notice status failed to load
 
-**Could not load agreement status** means the console is waiting to verify the notice record before letting you in.
+**Could not load agreement status** means the console cannot verify the notice record yet.
 
-- **Reload** retries.
-- **Sign out** returns to sign-in.
-- Check `/api/agreements`, reverse-proxy path rewriting, and server time.
+- Select **Reload** to try again.
+- Select **Sign out** to return to sign-in.
+- Check that `/api/agreements` is reachable, the reverse proxy keeps the path, and the server time is correct.
 
 ## Save and restart
 
-| Action                 | Stored in                          | Restart?                  |
-| ---------------------- | ---------------------------------- | ------------------------- |
-| Notice acknowledgement | Server config                      | No                        |
-| Password change        | scrypt hash in `config/webui.json` | No; other sessions expire and this browser receives a rotated session |
-| Enable/disable 2FA     | `config/webui.json`                | No                        |
-| Log out                | Current browser session only       | No                        |
+| Action                 | Stored in                    | Restart?                                                          |
+| ---------------------- | ---------------------------- | ----------------------------------------------------------------- |
+| Notice acknowledgement | Server config                | No                                                                |
+| Password change        | `config/webui.json`          | No. Other sessions expire and this browser receives a new session |
+| Display effects        | Server UI config             | No. The Connection overview opens after the save resolves         |
+| Enable or disable 2FA  | `config/webui.json`          | No                                                                |
+| Sign out               | Current browser session only | No                                                                |

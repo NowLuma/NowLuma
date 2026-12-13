@@ -133,8 +133,8 @@ function StreamRowItem({ row }: { row: StreamRow }) {
         return (
             <div className="px-2 py-1.5 text-xs text-amber-600 dark:text-amber-400">
                 {t(
-                    `因客户端过慢丢弃了 ${msg.count} 条`,
-                    `Dropped ${msg.count} ${msg.count === 1 ? 'entry' : 'entries'} because the client could not keep up`,
+                    `客户端处理不过来，丢弃了 ${msg.count} 条`,
+                    `Dropped ${msg.count} ${msg.count === 1 ? 'entry' : 'entries'} while the client was busy`,
                 )}
             </div>
         );
@@ -376,8 +376,8 @@ export function LiveActivity() {
                 onOpenChange={setConfirmClear}
                 title={t('清空活动记录？', 'Clear activity history?')}
                 description={t(
-                    '仅清空当前浏览器的活动缓冲区，不会修改账号消息或撤销调用。',
-                    'This clears only this browser’s activity buffer. It does not change account messages or undo actions.',
+                    '清空当前浏览器的活动记录。账号消息和已执行的操作不受影响。',
+                    'Clears this browser’s activity history. Account messages and actions that already ran are unaffected.',
                 )}
                 confirmText={t('清空活动', 'Clear activity')}
                 destructive

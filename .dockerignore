@@ -10,6 +10,8 @@ config
 data
 logs
 deploy/.env
+.env.local
+.env.sentry-build-plugin
 deploy/nowluma
 **/*.db
 **/*.db-wal

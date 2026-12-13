@@ -220,8 +220,8 @@ export function StoragePanel() {
                 text: refreshed
                     ? message
                     : t(
-                          `${message}；存储状态刷新失败，请手动刷新页面`,
-                          `${message} — storage status refresh failed. Refresh the page.`,
+                          `${message}。存储状态刷新失败，请手动刷新页面`,
+                          `${message} Storage status refresh failed. Refresh the page.`,
                       ),
             });
         } finally {
@@ -269,8 +269,8 @@ export function StoragePanel() {
                     setMsg({
                         kind: 'err',
                         text: t(
-                            `${summary}；存储状态刷新失败，请手动刷新页面`,
-                            `${summary} — storage status refresh failed. Refresh the page.`,
+                            `${summary}。存储状态刷新失败，请手动刷新页面`,
+                            `${summary} Storage status refresh failed. Refresh the page.`,
                         ),
                     });
                     return result;
@@ -293,8 +293,8 @@ export function StoragePanel() {
                 text: refreshed
                     ? message
                     : t(
-                          `${message}；存储状态刷新失败，请手动刷新页面`,
-                          `${message} — storage status refresh failed. Refresh the page.`,
+                          `${message}。存储状态刷新失败，请手动刷新页面`,
+                          `${message} Storage status refresh failed. Refresh the page.`,
                       ),
             });
             throw error;
@@ -389,9 +389,12 @@ export function StoragePanel() {
                             </Button>
                         </div>
 
-                        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+                        <dl
+                            data-tutorial-control="storage-usage"
+                            className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4"
+                        >
                             <Metric
-                                label={t('受管数据总量', 'Total managed data')}
+                                label={t('数据总量', 'Total data')}
                                 value={formatBytes(snapshot.totals.managedBytes)}
                             />
                             <Metric
@@ -499,8 +502,8 @@ export function StoragePanel() {
                             <>
                                 <EnvironmentBadge locked={isLocked('logRetainDays')} />{' '}
                                 {t(
-                                    '0 表示只按总量淘汰。',
-                                    'Set to 0 to remove logs only when they exceed the total size limit.',
+                                    '0 表示按总量上限清理。',
+                                    'Set to 0 to clean logs when they exceed the total size limit.',
                                 )}
                             </>
                         }
@@ -571,7 +574,7 @@ export function StoragePanel() {
                     title={t('清理临时数据', 'Temporary data cleanup')}
                     icon={Trash2}
                     description={t(
-                        '日志会先轮转；上传和下载中的临时数据会保留。',
+                        '日志会先轮转，上传和下载中的临时数据会保留。',
                         'Logs are rotated before cleanup. Temporary data for active uploads and downloads is kept.',
                     )}
                 >
@@ -592,8 +595,8 @@ export function StoragePanel() {
                                     request: { scope: 'logs' },
                                     title: ['清理全部日志？', 'Clear all logs?'],
                                     description: [
-                                        'Nowluma 会先轮转活动日志，再删除旧日志，只保留新建的空文件。',
-                                        'Nowluma rotates the active logs first, then deletes the old logs, leaving only new empty files.',
+                                        'NowLuma 会先轮转活动日志，再删除旧日志，并保留新建的空文件。',
+                                        'NowLuma rotates the active logs, deletes the old ones, and keeps the new empty files.',
                                     ],
                                 })
                             }
@@ -616,8 +619,8 @@ export function StoragePanel() {
                                         'Clear inactive temporary data?',
                                     ],
                                     description: [
-                                        '正在上传或下载的项目会保留，其余 Nowluma 文件传输临时数据将被删除。',
-                                        'Active uploads and downloads are kept. Other temporary Nowluma file transfer data will be deleted.',
+                                        '正在上传或下载的项目会保留。其余 NowLuma 文件传输临时数据会被删除。',
+                                        'Active uploads and downloads are kept. Other temporary NowLuma file transfer data will be deleted.',
                                     ],
                                 })
                             }
@@ -629,8 +632,8 @@ export function StoragePanel() {
                     title={t('账号数据库', 'Account databases')}
                     icon={Database}
                     description={t(
-                        '账号离线后可按分类清理，不含配置与凭据。',
-                        'Clean up offline account data by category. Configuration and credentials are not affected.',
+                        '账号离线后可按分类清理。配置与凭据保留。',
+                        'Clean up offline account data by category. Configuration and credentials are kept.',
                     )}
                 >
                     <div className="min-w-0 divide-y divide-border/60">
@@ -658,8 +661,8 @@ export function StoragePanel() {
                                                 `Clear ${info.label[1].toLowerCase()} for ${account.nickname || account.uin}?`,
                                             ],
                                             description: [
-                                                `将删除账号 ${account.uin} 的${info.label[0]}数据库及其边车文件，其他分类和配置不受影响。`,
-                                                `This deletes the ${info.label[1].toLowerCase()} database and its sidecar files for account ${account.uin}. Other categories and settings are not affected.`,
+                                                `将删除账号 ${account.uin} 的${info.label[0]}数据库及其配套文件。其他分类和配置保持不变。`,
+                                                `This deletes the ${info.label[1].toLowerCase()} database and its supporting files for account ${account.uin}. Other categories and settings are kept.`,
                                             ],
                                         });
                                     }}
@@ -1034,8 +1037,8 @@ function AllAccountsCleanupDialog({
             description={
                 <>
                     {t(
-                        '该操作会删除所有离线账号的对应数据库及边车文件，无法撤销。请输入',
-                        'This deletes the selected databases and sidecar files for every offline account and cannot be undone. Type ',
+                        '将删除所有离线账号的对应数据库及配套文件，无法撤销。请输入',
+                        'This deletes the selected databases and supporting files for every offline account. This cannot be undone. Type ',
                     )}
                     <strong className="mx-1 text-foreground">{ALL_ACCOUNTS_CONFIRMATION}</strong>
                     {t('继续。', ' to continue.')}

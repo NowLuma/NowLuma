@@ -85,12 +85,12 @@ function validateCss(css: string, t: Translate = defaultTranslate): string | nul
             if (sheet.cssRules.length === 0) {
                 return t(
                     '未解析出有效规则，请检查语法。',
-                    'No valid rules parsed; check the syntax.',
+                    'No valid rules parsed. Check the syntax.',
                 );
             }
         }
     } catch {
-        return t('CSS 解析失败，请检查语法。', 'CSS parsing failed; check the syntax.');
+        return t('CSS 解析失败，请检查语法。', 'CSS parsing failed. Check the syntax.');
     }
 
     return null;
@@ -279,8 +279,8 @@ export function AdvancedPanel() {
                     title={t('自定义 CSS', 'Custom CSS')}
                     icon={Code2}
                     description={t(
-                        '登录后应用，不影响登录页。',
-                        'Applied after sign-in; the login page is unaffected.',
+                        '登录后应用。登录页保持原样。',
+                        'Applies after sign-in. The login page stays the same.',
                     )}
                 >
                     <div className="flex min-w-0 flex-col gap-3 py-3">
@@ -358,8 +358,8 @@ export function AdvancedPanel() {
                                 {t('在地址后加 ', 'Add ')}
                                 <code className="font-mono">?safe-mode=1</code>
                                 {t(
-                                    ' 可临时禁用自定义 CSS；保存的内容不会被删除。',
-                                    ' to the address to disable custom CSS temporarily; saved content is kept.',
+                                    ' 可临时禁用自定义 CSS。保存的内容会保留。',
+                                    ' to the address to disable custom CSS temporarily. Saved content is kept.',
                                 )}
                             </p>
                         </details>
@@ -377,8 +377,8 @@ export function AdvancedPanel() {
                 <SettingRow
                     label={t('导出与导入', 'Export and import')}
                     hint={t(
-                        '外观、布局与自定义 CSS；背景图片需重新上传。',
-                        'Appearance, layout and custom CSS; background images must be uploaded again.',
+                        '外观、布局与自定义 CSS。背景图片需重新上传。',
+                        'Appearance, layout, and custom CSS. Background images must be uploaded again.',
                     )}
                 >
                     <div className="flex flex-wrap items-center gap-2">

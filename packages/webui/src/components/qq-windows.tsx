@@ -102,6 +102,7 @@ function WindowRow({ item, account, openNext, onOpened, onEdit, onStart, busy }:
                         <a
                             ref={link}
                             href={`/desktop/#qq=${id}`}
+                            data-qq-window={id}
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label={t(`打开窗口：${title}`, `Open window: ${title}`)}

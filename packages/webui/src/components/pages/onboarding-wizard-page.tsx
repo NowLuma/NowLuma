@@ -173,9 +173,7 @@ export function OnboardingWizardPage({
             label:
                 step.id === 'display-effects' && step.label === '显示效果'
                     ? t(step.label, 'Display effects')
-                    : step.id === 'kernel-choice' && step.label === '选择接入内核'
-                      ? t(step.label, 'Choose a connection kernel')
-                      : step.label,
+                    : step.label,
             content: step.content,
             canSkip: step.canSkip,
             onSkip: step.onSkip,
@@ -298,136 +296,144 @@ function AgreementStep({
     return (
         <div className="flex h-full min-h-0 flex-col">
             <div className="workspace-step-body">
-            <div className="flex items-start gap-3 sm:gap-4">
-                <div className="flex size-8 shrink-0 items-center justify-center text-muted-foreground">
-                    <ScrollText className="size-5" />
-                </div>
-                <div className="min-w-0">
-                    <h2 className="text-balance text-lg font-semibold tracking-tight sm:text-xl">
-                        {t('阅读使用说明与隐私说明', 'Read the Usage Notice and Privacy Notice')}
-                    </h2>
-                    <p className="mt-0.5 max-w-2xl text-pretty text-xs leading-relaxed text-muted-foreground sm:mt-1 sm:text-sm">
-                        {t('查看两份说明后确认继续。', 'Read both notices, then confirm to continue.')}
-                    </p>
-                </div>
-            </div>
-
-            {documents.length > 1 ? (
-                <div className="mt-3 max-w-full overflow-x-auto pb-1 sm:mt-4">
-                    <SegmentedControl
-                        label={t('说明文档', 'Notices')}
-                        value={activeId}
-                        onValueChange={(next) => setActiveId(next as AgreementDoc['id'])}
-                        options={documents.map((document) => ({
-                            value: document.id,
-                            label: documentLabels[document.id],
-                        }))}
-                    />
-                </div>
-            ) : null}
-
-            {active && (active.declaredVersion || active.effectiveDate) ? (
-                <p className="mt-1.5 px-0.5 text-meta leading-relaxed text-muted-foreground">
-                    {active.declaredVersion
-                        ? `${t('版本', 'Version')} ${active.declaredVersion}`
-                        : ''}
-                    {active.declaredVersion && active.effectiveDate ? ' · ' : ''}
-                    {active.effectiveDate
-                        ? `${t('生效', 'Effective')} ${active.effectiveDate}`
-                        : ''}
-                </p>
-            ) : null}
-
-            <section
-                className="workspace-agreement-reading ui-glass-raised mt-3 rounded-[var(--radius)] border border-border p-3 outline-none focus-visible:outline-2 focus-visible:outline-ring sm:p-5"
-                tabIndex={0}
-                aria-label={
-                    active
-                        ? t(`${documentLabels[active.id]}正文`, `${documentLabels[active.id]} text`)
-                        : t('说明正文', 'Notice text')
-                }
-            >
-                <div className="mx-auto max-w-[44.25rem]">
-                    {active ? (
-                        <Markdown content={active.text} />
-                    ) : (
-                        <p className="text-sm text-muted-foreground">
+                <div className="flex items-start gap-3 sm:gap-4">
+                    <div className="flex size-8 shrink-0 items-center justify-center text-muted-foreground">
+                        <ScrollText className="size-5" />
+                    </div>
+                    <div className="min-w-0">
+                        <h2 className="text-balance text-lg font-semibold tracking-tight sm:text-xl">
                             {t(
-                                '未能加载说明文本，请刷新页面重试。',
-                                'Could not load the notices. Refresh the page to try again.',
+                                '阅读使用说明与隐私说明',
+                                'Read the Usage Notice and Privacy Notice',
+                            )}
+                        </h2>
+                        <p className="mt-0.5 max-w-2xl text-pretty text-xs leading-relaxed text-muted-foreground sm:mt-1 sm:text-sm">
+                            {t(
+                                '查看两份说明后确认继续。',
+                                'Read both notices, then confirm to continue.',
                             )}
                         </p>
-                    )}
+                    </div>
                 </div>
-            </section>
+
+                {documents.length > 1 ? (
+                    <div className="mt-3 max-w-full overflow-x-auto pb-1 sm:mt-4">
+                        <SegmentedControl
+                            label={t('说明文档', 'Notices')}
+                            value={activeId}
+                            onValueChange={(next) => setActiveId(next as AgreementDoc['id'])}
+                            options={documents.map((document) => ({
+                                value: document.id,
+                                label: documentLabels[document.id],
+                            }))}
+                        />
+                    </div>
+                ) : null}
+
+                {active && (active.declaredVersion || active.effectiveDate) ? (
+                    <p className="mt-1.5 px-0.5 text-meta leading-relaxed text-muted-foreground">
+                        {active.declaredVersion
+                            ? `${t('版本', 'Version')} ${active.declaredVersion}`
+                            : ''}
+                        {active.declaredVersion && active.effectiveDate ? ' · ' : ''}
+                        {active.effectiveDate
+                            ? `${t('生效', 'Effective')} ${active.effectiveDate}`
+                            : ''}
+                    </p>
+                ) : null}
+
+                <section
+                    className="workspace-agreement-reading ui-glass-raised mt-3 rounded-[var(--radius)] border border-border p-3 outline-none focus-visible:outline-2 focus-visible:outline-ring sm:p-5"
+                    tabIndex={0}
+                    aria-label={
+                        active
+                            ? t(
+                                  `${documentLabels[active.id]}正文`,
+                                  `${documentLabels[active.id]} text`,
+                              )
+                            : t('说明正文', 'Notice text')
+                    }
+                >
+                    <div className="mx-auto max-w-[44.25rem]">
+                        {active ? (
+                            <Markdown content={active.text} />
+                        ) : (
+                            <p className="text-sm text-muted-foreground">
+                                {t(
+                                    '未能加载说明文本，请刷新页面重试。',
+                                    'Could not load the notices. Refresh the page to try again.',
+                                )}
+                            </p>
+                        )}
+                    </div>
+                </section>
             </div>
             <div className="workspace-step-footer">
-
-            <button
-                type="button"
-                data-tutorial-control="agreement-ack"
-                onClick={() => setAgreed((current) => !current)}
-                aria-pressed={agreed}
-                className={cn(
-                    'ui-glass-field flex min-h-11 w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-start outline-none transition-[background-color,border-color,box-shadow] duration-150 focus-visible:ring-[3px] focus-visible:ring-ring/40 sm:min-h-12 sm:px-4 sm:py-3',
-                    agreed
-                        ? 'border-primary/60 bg-primary/5'
-                        : 'border-border hover:border-primary/40 hover:bg-accent/40',
-                )}
-            >
-                <span
+                <button
+                    type="button"
+                    data-tutorial-control="agreement-ack"
+                    onClick={() => setAgreed((current) => !current)}
+                    aria-pressed={agreed}
                     className={cn(
-                        'flex size-5 shrink-0 items-center justify-center rounded-[5px] border-2 transition-colors',
+                        'ui-glass-field flex min-h-11 w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-start outline-none transition-[background-color,border-color,box-shadow] duration-150 focus-visible:ring-[3px] focus-visible:ring-ring/40 sm:min-h-12 sm:px-4 sm:py-3',
                         agreed
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-muted-foreground/50 bg-background',
+                            ? 'border-primary/60 bg-primary/5'
+                            : 'border-border hover:border-primary/40 hover:bg-accent/40',
                     )}
                 >
-                    {agreed ? <Check className="size-3.5" strokeWidth={3} /> : null}
-                </span>
-                <span className="text-sm font-medium leading-relaxed">
-                    {t(
-                        '我已阅读《使用说明》和《隐私说明》',
-                        'I have read the Usage Notice and Privacy Notice',
-                    )}
-                </span>
-            </button>
-
-            {error ? (
-                <p role="alert" className="mt-2 text-xs text-destructive">
-                    {agreementErrorMessage(error, t)}
-                </p>
-            ) : null}
-
-            <div className="mt-3 flex items-center gap-3 sm:justify-between">
-                <span className="hidden text-micro text-muted-foreground/70 sm:inline">
-                    {t('说明版本', 'Notices version')} {version.slice(0, 8)}
-                </span>
-                <div className="workspace-onboarding-actions grid w-full grid-cols-2 gap-3 sm:ml-auto sm:flex sm:w-auto sm:items-center">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={onDecline}
-                        disabled={submitting}
-                        className="h-11 w-full sm:w-auto"
+                    <span
+                        className={cn(
+                            'flex size-5 shrink-0 items-center justify-center rounded-[5px] border-2 transition-colors',
+                            agreed
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-muted-foreground/50 bg-background',
+                        )}
                     >
-                        {t('退出', 'Exit')}
-                    </Button>
-                    <Button
-                        type="button"
-                        onClick={() => {
-                            void accept();
-                        }}
-                        disabled={!agreed || submitting}
-                        className="h-auto w-full whitespace-normal text-balance sm:min-w-36 sm:w-auto"
-                    >
-                        <ShieldCheck className="size-4" />
-                        {submitting
-                            ? t('提交中…', 'Submitting…')
-                            : t('确认并继续', 'Confirm and continue')}
-                    </Button>
+                        {agreed ? <Check className="size-3.5" strokeWidth={3} /> : null}
+                    </span>
+                    <span className="text-sm font-medium leading-relaxed">
+                        {t(
+                            '我已阅读《使用说明》和《隐私说明》',
+                            'I have read the Usage Notice and Privacy Notice',
+                        )}
+                    </span>
+                </button>
+
+                {error ? (
+                    <p role="alert" className="mt-2 text-xs text-destructive">
+                        {agreementErrorMessage(error, t)}
+                    </p>
+                ) : null}
+
+                <div className="mt-3 flex items-center gap-3 sm:justify-between">
+                    <span className="hidden text-micro text-muted-foreground/70 sm:inline">
+                        {t('说明版本', 'Notices version')} {version.slice(0, 8)}
+                    </span>
+                    <div className="workspace-onboarding-actions grid w-full grid-cols-2 gap-3 sm:ml-auto sm:flex sm:w-auto sm:items-center">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onDecline}
+                            disabled={submitting}
+                            className="h-11 w-full sm:w-auto"
+                        >
+                            {t('退出', 'Exit')}
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={() => {
+                                void accept();
+                            }}
+                            disabled={!agreed || submitting}
+                            className="h-auto w-full whitespace-normal text-balance sm:min-w-36 sm:w-auto"
+                        >
+                            <ShieldCheck className="size-4" />
+                            {submitting
+                                ? t('提交中…', 'Submitting…')
+                                : t('确认并继续', 'Confirm and continue')}
+                        </Button>
+                    </div>
                 </div>
-            </div>
             </div>
         </div>
     );

@@ -1,18 +1,18 @@
 ---
 title: Development
-description: Nowluma's GPL-3.0-only licensing, repository layout, local validation, documentation, change boundaries and release flow.
+description: NowLuma's GPL-3.0-only licensing, repository layout, local validation, documentation, change boundaries and release flow.
 tutorial: developing
 ---
 
 # Development
 
-Reproduce the workflow before editing the module that owns it.
+Start with [local setup](#local-validation), then use the table below to find the module you want to change.
 
 ![Debug workspace for reproducible action inspection](/images/tutorials/debug.png)
 
 ## Licence
 
-- Nowluma's own source is **GPL-3.0-only**. You may use, study, modify and redistribute it, including commercially, under GPLv3.
+- NowLuma's own source is **GPL-3.0-only**. You may use, study, modify and redistribute it, including commercially, under GPLv3.
 - When distributing a modified version, provide the corresponding source and licence notices under GPLv3 and add no further restrictions.
 - `LICENSE` contains the verbatim GNU GPLv3 text. `LICENSING.md` describes the section 7 linking permission and the separate terms for bundled native and third-party components. `EULA.md` and `PRIVACY.md` describe use and privacy without changing GPL rights.
 - Send infringement complaints to `ws675170761@gmail.com`. Use the repository issue templates for development and support questions.
@@ -36,7 +36,7 @@ Read every caller and neighbouring test before changing a shared function. Prese
 
 ## Local validation
 
-Use the pinned Node and pnpm versions; do not change dependencies or the lockfile to bypass a failure.
+Use the Node version from `.node-version` and the pnpm version from `packageManager` in the root `package.json`.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -63,11 +63,11 @@ pnpm test:native
 
 List the platforms, native artifacts and results in the validation report, noting any missing files or environments.
 
-`pnpm dev` tries to attach to a real local QQ; use it only for real runtime testing. Prefer isolated fakes or the Docker smoke.
+Use the simulator or Docker tests for everyday development. Run `pnpm dev` to connect to QQ on your computer.
 
 ## Documentation
 
-Documentation lives in `docs/content/{zh,en}` with 18 chapters per language and a shared feature map at `docs/content/coverage.json`.
+The two guides live in `docs/content/{zh,en}` and share the feature index in `docs/content/coverage.json`.
 
 ```bash
 pnpm docs:dev          # Start both docs and the embedded simulator
@@ -101,17 +101,17 @@ Unless separately authorised in writing, the six supplied prebuilds may only be 
 - Branch from `main` and target this repository's `main`.
 - Use Conventional Commits, for example `feat(webui): ...`.
 - Include the linked issue, change description and actual validation commands/results in the PR body.
-- Report actual exit statuses and gates not run; do not mark work complete while code or required verification is incomplete.
-- Submit issues through the repository web template; do not paste private account data or full logs.
+- List test results and any platforms that still need testing.
+- Use the repository’s issue template. Include relevant log excerpts with personal data removed.
 
 ## Release flow
 
 Releases are triggered by a `vX.Y.Z` tag pushed to `main`:
 
 ```bash
-pnpm bump 2.5.0
-# add a matching ## 2.5.0 section to CHANGELOG.md
-pnpm release 2.5.0
+pnpm bump 2.6.5
+# add a matching ## 2.6.5 section to CHANGELOG.md
+pnpm release 2.6.5
 ```
 
 - Tag, root and every `packages/*/package.json`, and the CHANGELOG section must match.

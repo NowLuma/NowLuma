@@ -8,9 +8,9 @@
     "notes": [
         "labels 记录实际界面文案；文档与模拟器跟随所选语言。",
         "status 取值 implemented / pending-integration / unverified。",
-        "内核选择按真实 UIN 写入 config/kernel-selections.json。",
+        "接入确认按真实 UIN 写入 config/kernel-selections.json。",
         "Docker smoke 使用全新 HOME，覆盖进程发现、桌面认证和容器重建时的数据持久化；实机验证另行记录。",
-        "静态文档包含中英文各 18 章和独立的 /demo/ 模拟器。"
+        "中英文教程均可加载模拟器，/demo/ 提供独立入口。"
     ],
     "features": [
         {
@@ -289,7 +289,7 @@
             "id": "overview-guidance-panel",
             "group": "工作台",
             "labels": [
-                "连接工作流",
+                "连接状态",
                 "连接路径",
                 "当前 QQ",
                 "更换会话",
@@ -299,12 +299,12 @@
                 "选择 QQ",
                 "重试接入",
                 "重新连接",
-                "选择内核并接入",
+                "接入 QQ",
                 "已登录，检查状态",
                 "配置机器人连接",
-                "连接说明",
+                "查看连接详情",
                 "查看原因",
-                "查看结果"
+                "运行记录"
             ],
             "status": "implemented",
             "pages": [
@@ -496,7 +496,7 @@
             "group": "QQ 会话",
             "labels": [
                 "加载",
-                "选择接入内核",
+                "确认接入账号",
                 "确认并接入"
             ],
             "status": "implemented",
@@ -523,8 +523,8 @@
             "id": "process-refresh-pipe",
             "group": "QQ 会话",
             "labels": [
-                "刷新管道",
-                "刷新管道状态 / 重连"
+                "刷新连接",
+                "刷新连接状态 / 重连"
             ],
             "status": "implemented",
             "pages": [
@@ -557,6 +557,7 @@
             ],
             "status": "implemented",
             "pages": [
+                "multi-qq.md",
                 "qq-connection.md",
                 "install-docker.md"
             ]
@@ -565,7 +566,7 @@
             "id": "process-empty-and-errors",
             "group": "QQ 会话",
             "labels": [
-                "未检测到可加载 QQ 主进程",
+                "还没找到 QQ",
                 "启动 QQ 后刷新",
                 "重试"
             ],
@@ -579,10 +580,9 @@
             "id": "kernel-choice-dialog",
             "group": "QQ 会话",
             "labels": [
-                "选择接入内核",
-                "兼容内核",
-                "重写内核",
-                "暂不可用"
+                "确认接入账号",
+                "取消接入",
+                "当前没有可用内核"
             ],
             "status": "implemented",
             "pages": [
@@ -595,7 +595,7 @@
             "id": "kernel-risk-ack",
             "group": "QQ 会话",
             "labels": [
-                "我已阅读并主动确认此账号的兼容内核使用与法律风险",
+                "我已阅读并确认此账号的接入风险",
                 "确认并接入",
                 "风险说明版本"
             ],
@@ -621,12 +621,12 @@
             ]
         },
         {
-            "id": "kernel-save-not-attach",
+            "id": "account-connection-after-confirmation",
             "group": "QQ 会话",
             "labels": [
                 "加载",
-                "刷新管道",
-                "保存内核后的接入方式"
+                "刷新连接",
+                "确认之后"
             ],
             "status": "implemented",
             "pages": [
@@ -645,6 +645,19 @@
             "pages": [
                 "qq-connection.md",
                 "troubleshooting.md"
+            ]
+        },
+        {
+            "id": "experience-reporting",
+            "group": "偏好设置",
+            "labels": [
+                "隐私与反馈",
+                "帮助我们改进体验",
+                "反馈问题"
+            ],
+            "status": "implemented",
+            "pages": [
+                "settings-runtime.md"
             ]
         },
         {
@@ -1558,7 +1571,7 @@
             "group": "偏好设置",
             "labels": [
                 "下载更新",
-                "重启并更新",
+                "重启更新",
                 "重启并更新？"
             ],
             "status": "implemented",
@@ -1638,23 +1651,6 @@
             ]
         },
         {
-            "id": "deploy-manage-script",
-            "group": "部署",
-            "labels": [
-                "manage.sh start",
-                "manage.sh stop",
-                "manage.sh restart",
-                "manage.sh logs",
-                "manage.sh doctor"
-            ],
-            "status": "implemented",
-            "pages": [
-                "install-docker.md",
-                "troubleshooting.md",
-                "data-backup.md"
-            ]
-        },
-        {
             "id": "deploy-nowluma-cli",
             "group": "部署",
             "labels": [
@@ -1665,9 +1661,11 @@
                 "nowluma logs",
                 "nowluma doctor",
                 "nowluma pull",
-                "nowluma update 2.6.1"
+                "nowluma update",
+                "install.sh --update",
+                "nowluma update 2.6.5"
             ],
-            "status": "unverified",
+            "status": "implemented",
             "pages": [
                 "install-docker.md",
                 "troubleshooting.md",
@@ -1808,7 +1806,7 @@
             "id": "deploy-persistence-verification",
             "group": "数据",
             "labels": [
-                "manage.sh restart",
+                "nowluma restart",
                 "完整 HOME"
             ],
             "status": "implemented",
@@ -1820,9 +1818,9 @@
             "id": "deploy-update-apply",
             "group": "数据",
             "labels": [
-                "manage.sh start",
+                "nowluma update",
                 "更新来源",
-                "重启并更新"
+                "重启更新"
             ],
             "status": "implemented",
             "pages": [

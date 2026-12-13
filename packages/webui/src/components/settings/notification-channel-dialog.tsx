@@ -208,8 +208,8 @@ export function NotificationChannelDialog(props: NotificationChannelDialogProps)
         ? t('请填写渠道 ID', 'Enter a channel ID')
         : idBad
           ? t(
-                '只能用字母 / 数字 / . _ - ，≤64 字符',
-                'Only letters, numbers, . _ - (≤64 characters)',
+                '可使用字母、数字和 . _ - ，最多 64 个字符',
+                'Use letters, numbers, and . _ - (up to 64 characters)',
             )
           : idDup
             ? t('ID 与其它渠道重复', 'ID is already used by another channel')
@@ -292,8 +292,8 @@ export function NotificationChannelDialog(props: NotificationChannelDialogProps)
                             isEdit
                                 ? t('创建后不可更改', 'Cannot be changed after creation')
                                 : t(
-                                      '账号据此勾选；字母/数字/. _ -',
-                                      'Accounts select channels by this; letters/numbers/. _ -',
+                                      '账号通过它选择渠道。可用字母、数字和 . _ -。',
+                                      'Accounts use this ID to select the channel. Use letters, numbers, and . _ -.',
                                   )
                         }
                         error={idError}
@@ -398,8 +398,8 @@ export function NotificationChannelDialog(props: NotificationChannelDialogProps)
                             </div>
                             <p className="text-xs leading-relaxed text-muted-foreground">
                                 {t(
-                                    '可选，默认 Content-Type 为 application/json。',
-                                    'Optional; Content-Type defaults to application/json.',
+                                    '可选。默认 Content-Type 为 application/json。',
+                                    'Optional. Content-Type defaults to application/json.',
                                 )}
                             </p>
                         </details>
@@ -488,8 +488,8 @@ export function NotificationChannelDialog(props: NotificationChannelDialogProps)
                         <SettingRow
                             label={t('隐式 TLS', 'Implicit TLS')}
                             hint={t(
-                                '465 开启，587 关闭（STARTTLS）。',
-                                'On for 465, off for 587 (STARTTLS).',
+                                '端口 465 开启，端口 587 关闭（使用 STARTTLS）。',
+                                'On for port 465, off for port 587 (STARTTLS).',
                             )}
                             layout="inline"
                         >
@@ -503,7 +503,7 @@ export function NotificationChannelDialog(props: NotificationChannelDialogProps)
                         <div className="grid gap-3 sm:grid-cols-2">
                             <Field
                                 label={t('发件人', 'Sender')}
-                                placeholder="Nowluma <bot@qq.com>"
+                                placeholder="NowLuma <bot@qq.com>"
                                 value={draft.from ?? ''}
                                 error={fromError}
                                 onChange={(v) => patch({ from: v })}
@@ -556,7 +556,7 @@ export function NotificationChannelDialog(props: NotificationChannelDialogProps)
                             {t('（offline/online）', ' (offline/online)')}{' '}
                             <code className="font-mono">{'{time}'}</code>{' '}
                             <code className="font-mono">{'{status}'}</code>
-                            {t('（Hook 状态）', ' (hook status)')}{' '}
+                            {t('（进程状态）', ' (process status)')}{' '}
                             <code className="font-mono">{'{pid}'}</code>
                             {t('（进程 ID）', ' (process ID)')}{' '}
                             <code className="font-mono">{'{error}'}</code>
@@ -575,8 +575,8 @@ export function NotificationChannelDialog(props: NotificationChannelDialogProps)
                 <SettingRow
                     label={t('启用', 'Enabled')}
                     hint={t(
-                        '关闭后停止推送，保留配置。',
-                        'Stops delivery while off; settings are kept.',
+                        '关闭后停止推送，配置保留。',
+                        'Stops delivery while off. Settings are kept.',
                     )}
                     layout="inline"
                 >

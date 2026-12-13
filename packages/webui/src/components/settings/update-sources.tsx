@@ -66,8 +66,8 @@ export function UpdateSources() {
                         : t('更新来源已保存', 'Update sources saved'),
                     successDetail: testing
                         ? t(
-                              '检测从 Nowluma 所在服务器发起',
-                              'Checked from the server running Nowluma',
+                              '检测从 NowLuma 所在服务器发起',
+                              'Checked from the server running NowLuma',
                           )
                         : t('下次检查和下载时生效', 'Applies to the next check and download'),
                     errorTitle: testing
@@ -89,7 +89,7 @@ export function UpdateSources() {
                         const saved = await api.update.saveSources(next);
 
                         if (!saved.saved || !saved.applied) {
-                            throw new Error(saved.errors.join(t('；', '; ')) || saved.message);
+                            throw new Error(saved.errors.join(t('，', ', ')) || saved.message);
                         }
 
                         setConfig(saved.config);
@@ -146,8 +146,8 @@ export function UpdateSources() {
                             />
                             <p className="max-w-prose text-xs leading-relaxed text-muted-foreground">
                                 {t(
-                                    '自动模式先用 GitHub，失败后按列表切换。镜像用于下载，版本查询也会尝试 GitHub 发布页面。',
-                                    'Auto tries GitHub first, then falls back through the list. Mirrors are used for downloads; version checks also try the GitHub releases page.',
+                                    '自动模式先用 GitHub，失败后按列表切换。镜像用于下载。版本查询也会尝试 GitHub 发布页面。',
+                                    'Auto tries GitHub first, then falls back through the list. Mirrors are used for downloads. Version checks also try the GitHub releases page.',
                                 )}
                             </p>
                             {config.mode === 'mirror' && (
@@ -184,8 +184,8 @@ export function UpdateSources() {
                                 />
                                 <p className="mt-1 text-xs text-muted-foreground">
                                     {t(
-                                        '地址后会追加完整 GitHub 链接；支持带路径的代理前缀。',
-                                        'The full GitHub URL is appended to the address; proxy prefixes with paths are supported.',
+                                        '地址后会追加完整 GitHub 链接。代理前缀可以带路径。',
+                                        'The full GitHub URL is appended to the address. Proxy prefixes can include a path.',
                                     )}
                                 </p>
                             </details>
@@ -212,8 +212,8 @@ export function UpdateSources() {
                                 <div className="flex flex-col gap-2">
                                     <p className="text-xs text-muted-foreground">
                                         {t(
-                                            '按可用性和响应延迟排序；实际下载速度取决于网络传输。',
-                                            'Sorted by availability and response latency; actual download speed depends on the transfer.',
+                                            '按可用性和响应延迟排序。下载速度取决于实际网络。',
+                                            'Sorted by availability and response latency. Download speed depends on the actual network.',
                                         )}
                                     </p>
                                     <ul className="flex min-w-0 flex-col divide-y divide-border/60">

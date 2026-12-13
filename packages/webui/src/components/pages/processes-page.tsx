@@ -198,10 +198,7 @@ export function ProcessesPage() {
                             <div className="cp-empty-state ui-glass-raised text-muted-foreground">
                                 <Cpu className="size-8 opacity-40" strokeWidth={1.5} />
                                 <p className="text-sm">
-                                    {t(
-                                        '未检测到可加载 QQ 主进程',
-                                        'No eligible QQ process detected',
-                                    )}
+                                    {t('还没找到 QQ', 'No eligible QQ process detected')}
                                 </p>
                                 <p className="text-xs text-muted-foreground/80">
                                     {t('启动 QQ 后刷新', 'Start QQ, then refresh')}
@@ -246,6 +243,7 @@ export function ProcessesPage() {
                                                 key={proc.pid}
                                                 type="button"
                                                 onClick={() => setSelectedPid(proc.pid)}
+                                                data-process-pid={proc.pid}
                                                 aria-current={isCurrent ? 'true' : undefined}
                                                 aria-label={t(
                                                     `选择进程 PID ${proc.pid}${identity ? `，QQ ${identity.uin}` : ''}`,
@@ -347,8 +345,8 @@ export function ProcessesPage() {
                                     </h2>
                                     <p className="text-sm">
                                         {t(
-                                            '从进程列表选择后，查看详情并执行操作。',
-                                            'Select a process from the list to view its details and actions.',
+                                            '请选择要接入的 QQ。',
+                                            'Choose the QQ session to connect.',
                                         )}
                                     </p>
                                 </section>
@@ -361,12 +359,12 @@ export function ProcessesPage() {
             <ConfirmDialog
                 open={!!confirm}
                 onOpenChange={(o) => !o && setConfirm(null)}
-                title={t('确认卸载 Nowluma？', 'Unload Nowluma?')}
+                title={t('确认卸载 NowLuma？', 'Unload NowLuma?')}
                 description={
                     confirm
                         ? t(
-                              `将从进程 ${confirm.name} 卸载 Nowluma 注入，可能导致当前会话断开。`,
-                              `This unloads Nowluma from ${confirm.name} and may disconnect the current session.`,
+                              `将断开 ${confirm.name}（PID ${confirm.pid}）与 NowLuma 的连接。`,
+                              `Disconnect ${confirm.name} (PID ${confirm.pid}) from NowLuma.`,
                           )
                         : ''
                 }
@@ -420,6 +418,7 @@ function ProcessDetail({
         <section
             aria-label={t('进程详情', 'Process details')}
             data-tutorial-control="process-detail"
+            data-process-pid={proc.pid}
             className="cp-panel cp-process-detail cp-fade ui-glass-raised ui-glass-panel"
         >
             <div className="cp-toolbar">
@@ -457,10 +456,10 @@ function ProcessDetail({
                         size="sm"
                         disabled={busy}
                         aria-label={t(
-                            `刷新进程 ${proc.pid} 管道状态`,
+                            `刷新进程 ${proc.pid} 连接状态`,
                             `Refresh connection for process ${proc.pid}`,
                         )}
-                        title={t('刷新管道状态 / 重连', 'Refresh connection status or reconnect')}
+                        title={t('刷新连接状态 / 重连', 'Refresh connection status or reconnect')}
                         onClick={onRefreshPipe}
                     >
                         {refreshing ? (
@@ -468,7 +467,7 @@ function ProcessDetail({
                         ) : (
                             <RefreshCw className="size-3.5" />
                         )}
-                        {t('刷新管道', 'Refresh connection')}
+                        {t('刷新连接', 'Refresh connection')}
                     </Button>
                 )}
                 <Button
@@ -502,12 +501,12 @@ function ProcessDetail({
             <p className="text-xs leading-relaxed text-muted-foreground">
                 {canUnload
                     ? t(
-                          '卸载仅作用于此 PID，并会断开当前会话。',
-                          'Unloading affects only this PID and disconnects the current session.',
+                          '卸载后，这个账号会断开与 NowLuma 的连接。',
+                          'Unloading disconnects this account from NowLuma.',
                       )
                     : t(
-                          '向此 PID 加载 Nowluma；账号确认与内核选择仍由接入流程处理。',
-                          'Load Nowluma into this PID. You will confirm the account and select a kernel before connecting.',
+                          '首次接入时，请核对 QQ 账号并确认接入风险。',
+                          'The first time you connect, check the QQ account and acknowledge the risks.',
                       )}
             </p>
 
@@ -522,10 +521,7 @@ function ProcessDetail({
                         <span className="font-mono">{identity?.uin || t('未识别', 'Unknown')}</span>
                         {identity && !proc.loggedIn && (
                             <span className="ml-2 text-xs text-muted-foreground">
-                                {t(
-                                    '本机识别 · 登录待确认',
-                                    'Detected locally · sign-in unconfirmed',
-                                )}
+                                {t('已识别账号，等待登录', 'Account detected, waiting for sign-in')}
                             </span>
                         )}
                     </dd>
@@ -534,7 +530,7 @@ function ProcessDetail({
                     <dt>{t('接入状态', 'Load status')}</dt>
                     <dd>
                         {proc.injected
-                            ? t('Nowluma 已加载', 'Nowluma loaded')
+                            ? t('NowLuma 已加载', 'NowLuma loaded')
                             : t('尚未加载', 'Not loaded')}
                     </dd>
                 </div>

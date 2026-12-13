@@ -162,8 +162,8 @@ function ActionRow({
                                 {doc.invariants && doc.invariants.length > 0 && (
                                     <p className="text-xs text-muted-foreground">
                                         {t(
-                                            `约束:${doc.invariants.join('；')}`,
-                                            `Constraints: ${doc.invariants.join('; ')}`,
+                                            `约束：${doc.invariants.join('，')}`,
+                                            `Constraints: ${doc.invariants.join(', ')}`,
                                         )}
                                     </p>
                                 )}

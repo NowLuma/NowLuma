@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { desktopLink, normalizeVncUrl } from '@nowluma/common/desktop-url';
 import { DemoApi } from '../src/demo/api';
+import { APP_VERSION } from '../src/types';
 import {
     DEMO_DESKTOP_URL,
     DEMO_NEW_PASSWORD,
@@ -70,6 +71,25 @@ async function ready() {
 }
 
 describe('DEMO API guided journey using the production client', () => {
+    it('starts new sample installations with the system theme and keeps UI cache state per session', async () => {
+        const appearanceApi = new DemoApi();
+        const token = appearanceApi.resetTutorial('ready');
+        expect(
+            (await appearanceApi.fetch('/api/ui/public').then((response) => response.json()))
+                .appearance.mode,
+        ).toBe('system');
+        expect(
+            (
+                await appearanceApi
+                    .fetch('/api/ui', {
+                        headers: { 'X-Nowluma-Token': token! },
+                    })
+                    .then((response) => response.json())
+            ).config.appearance.mode,
+        ).toBe('system');
+        appearanceApi.reset();
+    });
+
     it('exposes only the kernel catalog before login, instructions and password gates clear', async () => {
         const assertPrivateBlocked = async (status: number) => {
             expect((await client.kernel.catalog()).options).toMatchObject([
@@ -144,6 +164,93 @@ describe('DEMO API guided journey using the production client', () => {
         expect((await client.kernel.get(DEMO_UIN)).selection).toBeNull();
     });
 
+    it('keeps both accounts independent across launch, scan, stop and restart', async () => {
+        await ready();
+        expect((await client.system()).deployment?.canLaunchQq).toBe(true);
+        const second = await client.processes.launch();
+        expect((await client.processes.windows())[1]).toMatchObject({
+            ...second,
+            state: 'running',
+        });
+        await client.processes.renameWindow(second.id, ' Work ');
+        expect(api.desktop(second.id)?.title).toBe('Work');
+        await expect(client.processes.load(second.pid)).rejects.toMatchObject({ status: 409 });
+        api.scan(second.id);
+        const uin = api.desktop(second.id)!.account.uin;
+        expect(uin).not.toBe(DEMO_UIN);
+        expect((await client.kernel.get(uin)).canLoad).toBe(false);
+        await expect(client.processes.load(second.pid)).rejects.toMatchObject({ status: 409 });
+        await client.kernel.save(uin, {
+            kernel: 'compat',
+            riskAccepted: true,
+            riskVersion: (await client.kernel.catalog()).riskVersion,
+        });
+        await client.processes.load(second.pid);
+        expect((await client.qqList()).map((account) => account.uin)).toEqual([DEMO_UIN, uin]);
+        const config = await client.config.get(uin);
+        config.statusCommand.trigger = '#two';
+        await client.config.save(uin, config);
+        expect((await client.config.get(DEMO_UIN)).statusCommand.trigger).toBe('#nl');
+        expect((await client.connections()).map((account) => account.adapters.length)).toEqual([
+            1, 0,
+        ]);
+        expect(await client.debug.invoke(uin, 'get_login_info', {})).toMatchObject({
+            data: { user_id: Number(uin) },
+        });
+        expect(await client.debug.invoke(uin, 'get_msg', { message_id: 100 })).toMatchObject({
+            status: 'failed',
+        });
+        await client.processes.stopWindow(second.id, second.pid);
+        expect((await client.qqList()).map((account) => account.uin)).toEqual([DEMO_UIN]);
+        expect(await client.processes.windows()).toContainEqual({
+            id: second.id,
+            pid: null,
+            label: 'Work',
+            state: 'stopped',
+        });
+        const next = await client.processes.startWindow(second.id);
+        expect(next.pid).not.toBe(second.pid);
+        expect((await client.processes.list()).find((item) => item.pid === next.pid)).toMatchObject(
+            {
+                account: { uin },
+                loggedIn: false,
+                injected: false,
+            },
+        );
+        await client.processes.load(next.pid);
+        expect((await client.qqList()).map((account) => account.uin)).toEqual([DEMO_UIN, uin]);
+        await expect(client.processes.stopWindow(second.id, second.pid)).rejects.toMatchObject({
+            status: 409,
+        });
+        expect((await client.config.get(uin)).statusCommand.trigger).toBe('#two');
+        expect((await client.processes.list()).map((item) => item.pid)).toEqual([
+            DEMO_PID,
+            next.pid,
+        ]);
+        api.reset();
+        await setup();
+        expect((await client.processes.windows()).map((item) => item.id)).toEqual([1]);
+    });
+
+    it('keeps native lessons on the native session surface', async () => {
+        api = new DemoApi('en', true);
+        vi.stubGlobal('fetch', api.fetch);
+        await setup();
+        expect((await client.system()).deployment).toMatchObject({
+            mode: 'native',
+            canLaunchQq: false,
+            desktopAvailable: false,
+        });
+        await expect(client.processes.launch()).rejects.toMatchObject({ status: 404 });
+        const release = await client.update.check();
+        expect(release.hasUpdate).toBe(true);
+        expect(release.latest).not.toBe(release.current);
+        expect(await client.update.download(release.latest!)).toMatchObject({
+            phase: 'ready',
+            version: release.latest,
+        });
+        expect(await client.update.restart()).toMatchObject({ phase: 'restarting' });
+    });
     it('reset and abort discard kernel saves that are still parsing', async () => {
         await setup();
         const catalog = await client.kernel.catalog();
@@ -177,10 +284,10 @@ describe('DEMO API guided journey using the production client', () => {
         expect(await client.status()).toBe(false);
         expect(await client.login('not-a-demo-password')).toMatchObject({
             ok: false,
-            message: expect.stringContaining('Never enter a real password'),
+            message: expect.stringContaining(DEMO_PASSWORD),
         });
         await setup();
-        await expect(client.processes.load(DEMO_PID)).rejects.toThrow('simulate a scan first');
+        await expect(client.processes.load(DEMO_PID)).rejects.toMatchObject({ status: 409 });
         api.scan();
         expect(api.summary.online).toBe(false);
         expect((await client.kernel.get(DEMO_UIN)).selection).toBeNull();
@@ -336,6 +443,7 @@ describe('DEMO API guided journey using the production client', () => {
     it('reuses appearance/layout/page defaults and retains other sections on save', async () => {
         await ready();
         const original = await client.ui.get();
+        expect(original.appearance.mode).toBe('system');
         expect(original.version).toBe(1);
         const next = await client.ui.save({
             appearance: {
@@ -392,7 +500,7 @@ describe('DEMO API guided journey using the production client', () => {
         });
         await expect(
             client.systemSettings.uploadCert('actual certificate', 'actual key'),
-        ).rejects.toThrow('never upload real keys');
+        ).rejects.toThrow('DEMO CERTIFICATE');
         await client.systemSettings.uploadCert('DEMO CERTIFICATE', 'DEMO PRIVATE KEY');
         expect((await client.systemSettings.get()).hasCert).toBe(true);
         await client.systemSettings.deleteCert();
@@ -400,21 +508,28 @@ describe('DEMO API guided journey using the production client', () => {
         expect((await client.notifications.saveConfig(notifications)).channels[0].name).toContain(
             'DEMO',
         );
-        expect((await client.notifications.test('demo-webhook')).message).toContain(
-            'no email or webhook',
-        );
+        expect(await client.notifications.test('demo-webhook')).toMatchObject({ success: true });
         expect(await client.notifications.recent()).toHaveLength(1);
         const global = await client.globalConfig.get();
         global.videoUploadConcurrency = 3;
         expect((await client.globalConfig.save(global)).videoUploadConcurrency).toBe(3);
         const sources = await client.update.sources();
         expect((await client.update.saveSources(sources.config)).saved).toBe(true);
-        expect((await client.update.testSources(sources.config)).results[0].error).toContain(
-            'no network',
-        );
-        expect((await client.update.check()).notes).toContain('DEMO');
-        expect(await client.update.download('99.0.0-demo')).toMatchObject({ phase: 'ready' });
-        expect(await client.update.restart()).toMatchObject({ phase: 'restarting' });
+        expect((await client.update.testSources(sources.config)).results[0]).toMatchObject({
+            available: true,
+            error: '',
+        });
+        expect(await client.update.check()).toMatchObject({
+            current: APP_VERSION,
+            latest: APP_VERSION,
+            hasUpdate: false,
+            notes: null,
+        });
+        expect(await client.update.status()).toMatchObject({
+            phase: 'unavailable',
+            deployment: 'docker',
+        });
+        await expect(client.update.download(APP_VERSION)).rejects.toMatchObject({ status: 409 });
         expect((await client.logs.setLevel('trace')).level).toBe('trace');
         expect((await client.logs.getLevel()).level).toBe('trace');
         expect((await client.logs.exportTrace()).filename).toBe('DEMO-trace.log');
@@ -440,6 +555,10 @@ describe('DEMO API guided journey using the production client', () => {
             (await client.storage.saveSettings({ logRetainDays: 3 })).settings.effective
                 .logRetainDays,
         ).toBe(3);
+        await expect(
+            client.storage.cleanup({ scope: 'account', category: 'media', uin: DEMO_UIN }),
+        ).rejects.toThrow();
+        await client.processes.unload(DEMO_PID);
         const cleaned = await client.storage.cleanup({
             scope: 'account',
             category: 'media',
@@ -627,13 +746,21 @@ describe('DEMO API guided journey using the production client', () => {
 describe('DEMO strict API boundary', () => {
     it('rejects unauthenticated, pre-consent and wrong-account requests', async () => {
         expect((await api.fetch('/api/system')).status).toBe(401);
+        expect((await client.request('/api/telemetry')).status).toBe(401);
         await client.login(DEMO_PASSWORD);
-        await expect(client.system()).rejects.toThrow('Finish practice');
+        expect((await client.request('/api/telemetry')).status).toBe(403);
+        await expect(client.system()).rejects.toMatchObject({ status: 403 });
         await client.agreements.recordConsent('demo-v1');
         expect(await client.changePassword(DEMO_PASSWORD, 'real secret')).toMatchObject({
             success: false,
         });
+        expect((await client.request('/api/telemetry')).status).toBe(403);
         await client.changePassword(DEMO_PASSWORD, DEMO_NEW_PASSWORD);
+        expect(await (await client.request('/api/telemetry')).json()).toMatchObject({
+            enabled: true,
+            dsn: null,
+            installationId: null,
+        });
         await expect(client.config.get('99999')).rejects.toThrow('Unknown account');
         await expect(client.processes.load(9999)).rejects.toThrow('Unknown process');
         await expect(client.debug.invoke('99999', 'get_login_info', {})).rejects.toThrow(

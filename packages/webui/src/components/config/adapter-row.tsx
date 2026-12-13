@@ -158,12 +158,9 @@ export function AdapterRow<T extends AdapterCommon>({
                         variant="glass"
                         size="icon-sm"
                         onClick={onCopy}
-                        aria-label={t(
-                            '复制端点地址（不含凭据）',
-                            'Copy endpoint (without credentials)',
-                        )}
+                        aria-label={t('复制端点地址', 'Copy endpoint URL')}
                         title={t(
-                            '复制连接地址，不包含访问令牌或查询参数',
+                            '复制连接地址时会省略访问令牌和查询参数',
                             'Copy the connection URL without the access token or query parameters',
                         )}
                     >
@@ -192,8 +189,8 @@ export function AdapterRow<T extends AdapterCommon>({
                     `Delete connection ${item.name || '(Unnamed)'}?`,
                 )}
                 description={t(
-                    '将移除此连接的配置，并停止对应的协议服务。其他连接与消息记录不受影响。',
-                    'This removes the connection settings and stops its service. Other connections and message history are unaffected.',
+                    '将移除此连接的配置，并停止对应的协议服务。其他连接和消息记录保持不变。',
+                    'This removes the connection settings and stops its service. Other connections and message history are kept.',
                 )}
                 confirmText={t('删除连接', 'Delete connection')}
                 destructive

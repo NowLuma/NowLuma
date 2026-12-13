@@ -10,11 +10,11 @@ tutorial: planned
 
 The next priorities are validating the rewrite kernel, expanding platform coverage, and making releases easier to install and verify.
 
-![Available and unavailable choices in the kernel dialog](/images/tutorials/account-kernel.png)
+![Account connection confirmation and risk acknowledgement](/images/tutorials/account-kernel.png)
 
 ## Rewrite kernel
 
-The rewrite is not shipped. Use the compatibility kernel for current deployments. Before opening the rewrite to users, verify real-account attach, reconnect, and unload on each supported platform. Keep selection and risk acknowledgement per account, with no silent fallback between kernels.
+Current builds use the bundled compatibility kernel. Check the QQ number and review the notice when you connect each account for the first time. Work on the new kernel will focus on connecting, reconnecting and unloading on each supported platform.
 
 ## Platforms
 

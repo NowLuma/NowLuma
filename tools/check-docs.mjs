@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Validate authoring inputs and the public HTML contract, not VitePress internals.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -114,6 +115,13 @@ export async function checkSources({ contentRoot = CONTENT_ROOT } = {}) {
         ) {
           problems.push(`${key}: missing image ${ref.url}`);
         }
+        const dark = /^\/images\/tutorials\/([\w-]+)\.png$/.exec(imagePath);
+        if (dark) {
+          const counterpart = path.join(publicRoot, 'images', 'tutorials', `${dark[1]}-dark.png`);
+          if (!fs.existsSync(counterpart) || !fs.statSync(counterpart).isFile()) {
+            problems.push(`${key}: missing dark-theme image for ${ref.url}`);
+          }
+        }
         continue;
       }
       const url = localUrl(ref.url, key, problems);
@@ -191,7 +199,8 @@ export function checkHtmlReferences({ html, file, outDir, withDemo = false }) {
   const problems = [];
   const label = relative(outDir, file);
   for (const ref of referencesOf(html)) {
-    const value = ref.href ?? ref.src;
+    const sourceSet = ref.srcset ?? ref['data-theme-srcset'];
+    const value = ref.href ?? ref.src ?? sourceSet?.split(',')[0]?.trim().split(/\s+/, 1)[0];
     if (value === undefined) continue;
     if (external(value)) {
       try {
@@ -299,6 +308,15 @@ export function checkSite({ outDir = path.join(ROOT, '_site'), withDemo = false 
       problems.push(`hosted deployment file differs from deploy/${name}`);
     }
   }
+  const managerChecksum = path.join(outDir, 'manage.sh.sha256');
+  const expectedChecksum = `${createHash('sha256')
+    .update(fs.readFileSync(path.join(ROOT, 'deploy/manage.sh')))
+    .digest('hex')}  manage.sh\n`;
+  if (!fs.existsSync(managerChecksum) || !fs.statSync(managerChecksum).isFile()) {
+    problems.push('missing hosted deployment file manage.sh.sha256');
+  } else if (fs.readFileSync(managerChecksum, 'utf8') !== expectedChecksum) {
+    problems.push('hosted deployment file differs from deploy/manage.sh checksum');
+  }
   for (const lang of Object.keys(LOCALES)) {
     for (const chapterFile of CHAPTERS) {
       const chapter = chapterFile.replace(/\.md$/, '');
@@ -336,10 +354,15 @@ export function checkSite({ outDir = path.join(ROOT, '_site'), withDemo = false 
     const html = fs.readFileSync(landing, 'utf8');
     if (/<iframe\b/i.test(html)) problems.push('landing page must not embed a tutorial');
     const links = referencesOf(html).filter((ref) => ref.tag === 'a');
-    if (!links.some(({ href }) => href === `${DOCS_BASE}zh/index.html` || href === `${DOCS_BASE}zh/`)) {
+    if (
+      !links.some(({ href }) => href === `${DOCS_BASE}zh/index.html` || href === `${DOCS_BASE}zh/`)
+    ) {
       problems.push('landing page: missing documentation entry');
     }
     if (!idsOf(html).has('downloads')) problems.push('landing page: missing downloads section');
+    if (html.includes('从会话，到结果') || html.includes('工作台.png')) {
+      problems.push('landing page: stale homepage heading or screenshot content');
+    }
     if (!links.some(({ href }) => href === 'https://github.com/NowLuma/NowLuma/releases')) {
       problems.push('landing page: missing GitHub releases link');
     }

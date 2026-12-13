@@ -37,6 +37,7 @@ import { SkeletonSwap } from '@/components/interior/skeleton-swap';
 import { Modal } from '@/components/interior/modal';
 import { cn, formatBytes, formatUptime } from '@/lib/utils';
 import type { AppPath } from '@/router';
+import { APP_NAME } from '@/types';
 import type {
     AccountDatabaseMigration,
     AdapterStatus,
@@ -222,7 +223,7 @@ export function OverviewPage() {
             >
                 <div>
                     <h2 className="workspace-display-title">
-                        {t('从会话，到结果', 'From session to results')}
+                        {t('连接概览', 'Connection overview')}
                     </h2>
                 </div>
                 <div data-kiosk-hide className="workspace-overview-tools">
@@ -282,11 +283,11 @@ export function OverviewPage() {
                     <p className="rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
                         {isWide
                             ? t(
-                                  '拖动或方向键移动；Shift+方向键缩放，Delete隐藏。卡片库可重新添加，导航在「工作区管理」。',
-                                  'Drag or use arrow keys to move; Shift+arrow keys resize, and Delete hides a card. Add it back from the card library. Find navigation in Workspace management.',
+                                  '拖动卡片或按方向键移动。按 Shift + 方向键调整大小，按 Delete 隐藏。隐藏的卡片可从卡片库添加。',
+                                  'Drag or use the arrow keys to move cards. Shift + arrow keys resize a card. Delete hides it. Add it back from the card library.',
                               )
                             : t(
-                                  '拖动或方向键排序；眼睛显隐、齿轮设置。手机顺序单独保存。',
+                                  '拖动卡片排序，点眼睛图标隐藏或显示，点齿轮调整设置。手机布局单独保存。',
                                   'Drag or use arrow keys to reorder. Use the eye to show or hide cards and the gear to configure them. Mobile order is saved separately.',
                               )}
                     </p>
@@ -994,8 +995,8 @@ function StatTileWidget({ id }: { id: string }) {
                     details={
                         processUptime
                             ? t(
-                                  `系统运行：${systemUptime}\nNowluma 进程：${processUptime}`,
-                                  `System uptime: ${systemUptime}\nNowluma process: ${processUptime}`,
+                                  `系统运行：${systemUptime}\n${APP_NAME} 进程：${processUptime}`,
+                                  `System uptime: ${systemUptime}\n${APP_NAME} process: ${processUptime}`,
                               )
                             : undefined
                     }

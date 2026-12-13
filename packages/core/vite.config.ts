@@ -1,9 +1,11 @@
 import protobufVitePlugin from '@nowluma/proton/vite';
 import fs from 'fs';
-import { builtinModules } from 'module';
+import { builtinModules, createRequire } from 'module';
+import { sentryVitePlugin } from '@sentry/bundler-plugins/vite';
+import { rewriteSentrySource } from '../../tools/sentry-source';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { defineConfig, PluginOption, UserConfig } from 'vite';
+import { defineConfig, loadEnv, PluginOption, UserConfig } from 'vite';
 import cp from 'vite-plugin-cp';
 import { sqliteBuildPlugin } from '@nowluma/sqlite/vite';
 import { RELEASE_DOCUMENTS } from '@nowluma/common/release-assets';
@@ -32,6 +34,17 @@ const nativeSrc = toPosix(nativeDir);
 // detection, enabling cross-target packaging on CI.
 const targetTriple = process.env.NOWLUMA_TARGET ?? `${process.platform}-${process.arch}`;
 const [targetPlatform, targetArch] = targetTriple.split('-');
+const profiling = createRequire(import.meta.url).resolve('@sentry/profiling-node');
+const profilerEntry = toPosix(createRequire(profiling).resolve('@sentry/node-cpu-profiler'));
+const profilerDir = path.dirname(profilerEntry);
+const profilerPrefix = '\0nowluma-profiler:';
+const profilerFiles = fs
+    .readdirSync(profilerDir)
+    .filter(
+        (file) =>
+            file.startsWith(`sentry_cpu_profiler-${targetTriple}-`) && file.endsWith('-137.node'),
+    );
+const uploadMaps = !!process.env.SENTRY_AUTH_TOKEN;
 
 // Runtime scaffolding files copied into dist/. Windows and Linux use different
 // launchers, while both targets ship their matching QQ integration binaries.
@@ -108,7 +121,9 @@ const BaseConfigPlugin: PluginOption[] = [
             if (process.env.BUILD_WEBUI === 'true') {
                 const entries = [
                     ...new Set([
-                        ...Object.keys(bundle).map((file) => file.split('/')[0]),
+                        ...Object.keys(bundle)
+                            .filter((file) => !file.endsWith('.map'))
+                            .map((file) => file.split('/')[0]),
                         ...runtimeDistFiles,
                         ...agreementFiles,
                         'native',
@@ -138,12 +153,35 @@ const BaseConfigPlugin: PluginOption[] = [
     // before `cp` so the transform runs on every source file Vite asks
     // for, regardless of where `cp` later copies emitted assets.
     protobufVitePlugin(),
+    {
+        name: 'sentry-native-bindings',
+        enforce: 'pre',
+        resolveId(source, importer) {
+            if (
+                importer !== profilerEntry ||
+                !/^\.\/sentry_cpu_profiler-[\w-]+\.node$/.test(source)
+            )
+                return;
+            return profilerPrefix + source.slice(2) + '.cjs';
+        },
+        load(id) {
+            if (!id.startsWith(profilerPrefix)) return;
+            // Keep each require lazy: the SDK selects one binding for this OS, libc and ABI.
+            const file = id.slice(profilerPrefix.length, -4);
+            return `module.exports = __nowlumaRequire('./native/${file}');`;
+        },
+    },
     sqliteBuildPlugin(targetTriple),
     cp({
         targets: [
             ...runtimeDistFiles.map((file) => ({
                 src: `${runtimeSrc}/${file}`,
                 dest: distDir,
+                flatten: true,
+            })),
+            ...profilerFiles.map((file) => ({
+                src: toPosix(path.join(profilerDir, file)),
+                dest: path.join(distDir, 'native'),
                 flatten: true,
             })),
             ...nativeFiles.map((f) => ({
@@ -167,7 +205,7 @@ const BaseConfigPlugin: PluginOption[] = [
     }),
 ];
 
-const BaseConfig = (source_map: boolean = false) =>
+const BaseConfig = (source_map: boolean | 'hidden' = false) =>
     defineConfig({
         resolve: {
             conditions: ['node', 'default'],
@@ -194,7 +232,8 @@ const BaseConfig = (source_map: boolean = false) =>
                     // Bundled CommonJS dependencies still need Node's native require.
                     banner: [
                         "import { createRequire as __nowlumaCreateRequire } from 'node:module';",
-                        'const require = __nowlumaCreateRequire(import.meta.url);',
+                        'const __nowlumaRequire = __nowlumaCreateRequire(import.meta.url);',
+                        'const require = __nowlumaRequire;',
                     ].join('\n'),
                 },
             },
@@ -206,6 +245,19 @@ const BaseConfig = (source_map: boolean = false) =>
         define: {
             __BUILD_WEBUI__: process.env.BUILD_WEBUI === 'true',
             __PACKAGED__: true,
+            __REPORTING__: JSON.stringify(
+                Object.fromEntries(
+                    Object.entries(loadEnv('production', repoRoot, ['POSTHOG_', 'SENTRY_'])).filter(
+                        ([key]) =>
+                            [
+                                'SENTRY_DSN',
+                                'SENTRY_FRONTEND_DSN',
+                                'POSTHOG_PUBLIC_KEY',
+                                'POSTHOG_HOST',
+                            ].includes(key),
+                    ),
+                ),
+            ),
         },
     });
 
@@ -218,7 +270,19 @@ export default defineConfig(({ mode }): UserConfig => {
     }
 
     return {
-        ...BaseConfig(),
-        plugins: [...BaseConfigPlugin],
+        ...BaseConfig(uploadMaps ? 'hidden' : false),
+        plugins: [
+            ...BaseConfigPlugin,
+            uploadMaps &&
+                sentryVitePlugin({
+                    org: 'xyteam',
+                    project: 'nowluma-server',
+                    release: { name: `nowluma@${APP_VERSION}`, create: false, finalize: false },
+                    sourcemaps: {
+                        rewriteSources: rewriteSentrySource,
+                        filesToDeleteAfterUpload: [toPosix(path.join(distDir, '*.map'))],
+                    },
+                }),
+        ],
     };
 });

@@ -1,36 +1,34 @@
 ---
-title: Practice demo
-description: Practise signing in, managing QQ sessions, connecting bots, and using the debug tools with sample data.
+title: Using the simulator
+description: Practise with sample accounts and switch between a specific console step and its illustrated guide.
 tutorial: demo
 ---
 
-# Practice demo
+# Using the simulator {#practice-demo}
 
-Use a chapter lesson for guided steps or open the [standalone simulator](/demo/) to explore the workspace.
+Open the [dashboard](overview.md) and choose **Load simulator** to start with an account already online. To try the entire setup, start at [First run](first-run.md).
 
-![Tutorial guidance alongside the actual console](/images/tutorials/simulator-guide.png)
-
-Both use the console interface with sample data. The first-run lesson starts at sign-in; other lessons may start with a sample account already selected.
+![Current task and highlighted control in the simulator](/images/tutorials/simulator-guide.png)
 
 ## Opening it
 
-- Select **Load simulator** above the chapter and follow the prompts. Collapse the simulator and choose **Resume simulator** to pick up where you left off. **Restart tutorial** resets the lesson; **Full page** opens a separate copy in a new tab.
-- The simulator follows the chapter's language. Enter the sample password and code shown in the lesson.
+1. Each guide has a simulator at the top. Follow the instructions above the console. Choose **Locate** to find the highlighted control.
+2. Choose **Next** after completing the task. Use **Read guide** to see the instructions, then **Back to simulator** to pick up where you left off.
+3. **Collapse simulator** keeps your progress in this chapter. **Full page** starts a fresh copy in a new tab.
 
 ## What you can practise
 
-| Scenario                                                                              | Chapter                                                 |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Floating navigation, masthead, connection workflow, runtime readings                  | [Workspace](overview.md)                                |
-| Four-stage setup: notices, access password, manual display effects and account kernel | [First run](first-run.md)                               |
-| Process states and the attach confirmation                                            | [QQ sessions](qq-connection.md)                         |
-| Four transport tabs and save states                                                   | [Bot connections](onebot-config.md)                     |
-| Log presets, search and the TRACE warning                                             | [Run log](logs.md)                                      |
-| Action testing, message composition and live activity                                 | [Debug tools](debug.md)                                 |
-| Settings categories and save/restart hints                                            | [Settings: appearance and account](settings-console.md) |
+- [QQ sessions](qq-connection.md): select an account, confirm the connection and check its status.
+- [Multiple QQ accounts](multi-qq.md): open another QQ while your first account stays online.
+- [Bot connections](onebot-config.md): edit an HTTP API and check the result.
+- [Debug tools](debug.md): send a message and use its ID to retrieve the content.
+- [Logs](logs.md): filter entries and export TRACE logs.
+- [Appearance](settings-console.md): try motion and compare the glass styles.
 
 <span id="what-it-cannot-prove" class="legacy-heading-anchor" aria-hidden="true"></span>
 
 ## Moving to your own console {#differences-from-the-real-console}
 
-Choose Reset or reload to start over. To set up your own console, follow [First run](first-run.md), then attach your account in [QQ sessions](qq-connection.md). After [configuring your bot connection](onebot-config.md), check the endpoint status and your bot’s logs.
+Sample data lives in this tab. Restart the tutorial or refresh the page to reset it.
+
+Ready to connect your own account? [Choose a setup](index.md#start) or [connect QQ](qq-connection.md) in your own console.

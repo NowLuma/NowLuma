@@ -7,12 +7,16 @@ import { tutorialForPage, tutorialSectionForEvent, tutorialUrl } from '../tutori
 const { page, frontmatter, site } = useData();
 const restarts = ref(0);
 const viewport = ref(null);
+const toolbar = ref(null);
 const canvasStyle = ref(null);
 const iframe = ref(null);
 const loadButton = ref(null);
 const collapseButton = ref(null);
 const expanded = ref(false);
 const loaded = ref(false);
+const reading = ref(false);
+const simulator = ref(null);
+const loading = ref(false);
 const ready = ref(false);
 const router = useRouter();
 // Page data changes for a chapter navigation, not for a section hash. Keeping
@@ -32,23 +36,28 @@ watch(source, () => {
   expanded.value = false;
   loaded.value = false;
   restarts.value = 0;
+  reading.value = false;
+  loading.value = false;
 });
 
 // Fit the whole console without reloading the frame or resizing it during the
 // reveal. Use its compact layout on phones rather than shrinking a desktop UI.
 watch(viewport, (element, _, onCleanup) => {
   if (!element) return;
-  let width = element.clientWidth;
-  let previousWidth;
-  let previousHeight;
   function fitCanvas() {
-    const heightLimit = Math.max(360, window.innerHeight * 0.8);
-    if (!width || (width === previousWidth && heightLimit === previousHeight)) return;
-    previousWidth = width;
-    previousHeight = heightLimit;
-    const desktop = width >= 768;
-    const frameWidth = desktop ? 1120 : Math.max(360, Math.floor(width));
-    const frameHeight = desktop ? 720 : 640;
+    const width = element.clientWidth;
+    if (!width) return;
+    // Reserve the full page header even when focus or scroll restoration leaves
+    // the page at the top. Keep room below the frame for its border and gutter.
+    const top = Math.ceil(element.getBoundingClientRect().top + window.scrollY);
+    const heightLimit = Math.max(160, window.innerHeight - top - 20);
+    const desktop = width >= 720;
+    const frameWidth = desktop
+      ? Math.max(1000, Math.floor(width))
+      : Math.max(356, Math.floor(width));
+    const frameHeight = desktop
+      ? Math.min(780, Math.max(620, Math.ceil((heightLimit * frameWidth) / width)))
+      : Math.max(592, Math.min(740, heightLimit));
     const scale = Math.min(1, width / frameWidth, heightLimit / frameHeight);
     canvasStyle.value = {
       '--sim-frame-width': `${frameWidth}px`,
@@ -59,11 +68,9 @@ watch(viewport, (element, _, onCleanup) => {
     };
   }
   fitCanvas();
-  const observer = new ResizeObserver(([entry]) => {
-    width = entry.contentRect.width;
-    fitCanvas();
-  });
-  observer.observe(element);
+  // The toolbar shares the viewport's width, without its animated height.
+  const observer = new ResizeObserver(fitCanvas);
+  observer.observe(toolbar.value);
   window.addEventListener('resize', fitCanvas);
   onCleanup(() => {
     observer.disconnect();
@@ -73,12 +80,32 @@ watch(viewport, (element, _, onCleanup) => {
 
 async function toggleSimulator() {
   expanded.value = !expanded.value;
-  if (expanded.value) loaded.value = true;
+  reading.value = false;
+  if (!loaded.value) {
+    loaded.value = true;
+    loading.value = true;
+  }
 
   await nextTick();
   const destination = expanded.value ? collapseButton : loadButton;
   destination.value?.focus({ preventScroll: true });
-  destination.value?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  if (expanded.value) scrollToSimulator();
+  else destination.value?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+function scrollToSimulator() {
+  reading.value = false;
+  simulator.value?.scrollIntoView({
+    block: 'start',
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+  });
+  if (iframe.value && !loading.value) iframe.value.focus({ preventScroll: true });
+}
+
+function restart() {
+  loading.value = true;
+  reading.value = false;
+  restarts.value++;
 }
 
 const copy = computed(() =>
@@ -87,10 +114,12 @@ const copy = computed(() =>
         title: `${page.value.title} — interactive tutorial`,
         load: 'Load simulator',
         expand: 'Resume simulator',
-        collapse: 'Collapse simulator',
-        description: 'Follow the chapter in a console with sample data.',
-        retained: 'Resume from where you left off in this chapter.',
-        restart: 'Restart tutorial',
+        collapse: 'Collapse',
+        description: page.value.description,
+        retained: 'Continue from your last step.',
+        back: 'Back to simulator',
+        loading: 'Opening the console…',
+        restart: 'Restart',
         larger: 'Full page',
         largerLabel: 'Full page — open this lesson in a new tab',
       }
@@ -99,8 +128,10 @@ const copy = computed(() =>
         load: '加载模拟器',
         expand: '继续练习',
         collapse: '收起模拟器',
-        description: '使用示例数据，跟着本章操作控制台。',
-        retained: '练习进度已保留，可以接着操作。',
+        description: page.value.description,
+        retained: '从上一步继续，保留刚才的操作。',
+        back: '返回模拟器',
+        loading: '正在打开控制台…',
         restart: '重新开始',
         larger: '全页练习',
         largerLabel: '全页练习：在新标签页打开本章模拟器',
@@ -117,6 +148,7 @@ function onSectionRequest(event) {
     TUTORIAL_SECTION_ANCHORS,
   );
   if (!anchor || !document.getElementById(anchor)) return;
+  reading.value = true;
   void router.go(
     `${window.location.pathname}${window.location.search}#${encodeURIComponent(anchor)}`,
   );
@@ -132,13 +164,14 @@ onBeforeUnmount(() => window.removeEventListener('message', onSectionRequest));
 <template>
   <section
     v-if="lesson"
+    ref="simulator"
     class="tutorial-simulator"
     :data-tutorial="lesson.chapter"
     :data-tutorial-expanded="expanded"
     :aria-label="copy.title"
   >
-    <header class="tutorial-simulator-toolbar">
-      <h2>{{ lesson.lang === 'en' ? 'Interactive tutorial' : '交互教程' }}</h2>
+    <header ref="toolbar" class="tutorial-simulator-toolbar">
+      <h2>{{ lesson.lang === 'en' ? 'Try it here' : '跟着操作' }}</h2>
       <a
         class="tutorial-simulator-secondary"
         :href="fullView"
@@ -163,7 +196,7 @@ onBeforeUnmount(() => window.removeEventListener('message', onSectionRequest));
           class="tutorial-simulator-secondary"
           type="button"
           data-tutorial-restart
-          @click="restarts += 1"
+          @click="restart"
         >
           {{ copy.restart }}
         </button>
@@ -206,7 +239,11 @@ onBeforeUnmount(() => window.removeEventListener('message', onSectionRequest));
           :tabindex="expanded ? undefined : -1"
           sandbox="allow-scripts allow-same-origin allow-downloads allow-forms"
           referrerpolicy="no-referrer"
+          @load="loading = false"
         ></iframe>
+        <div v-if="loading" class="tutorial-simulator-loading" role="status">
+          {{ copy.loading }}
+        </div>
       </div>
       <div
         class="tutorial-simulator-glass"
@@ -242,5 +279,10 @@ onBeforeUnmount(() => window.removeEventListener('message', onSectionRequest));
         </div>
       </div>
     </div>
+    <Teleport v-if="ready && reading && expanded" to="body">
+      <button type="button" class="tutorial-return" @click="scrollToSimulator">
+        ↑ {{ copy.back }}
+      </button>
+    </Teleport>
   </section>
 </template>

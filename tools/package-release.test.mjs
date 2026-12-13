@@ -85,6 +85,34 @@ for (const document of ['EULA.md', 'LICENSING.md']) {
   });
 }
 
+test('the shared layout check rejects a source map nested in the console assets', (t) => {
+  const target = 'linux-x64';
+  const files = ['glibc', 'musl'].map(
+    (libc) => `prebuilds/${target}/@appthreat+sqlite3.${libc}.node`,
+  );
+  const { root, dist } = fixture({
+    target,
+    files: {
+      'native/sqlite/manifest.json': JSON.stringify({
+        target,
+        package: '@appthreat/sqlite3',
+        version: '9.1.0',
+        nativeInterface: 1,
+        files,
+      }),
+      'native/sqlite/LICENSE.sqlite3': 'license',
+      ...Object.fromEntries(files.map((file) => [`native/sqlite/${file}`, 'binding'])),
+      'client/assets/app.js.map': '{}',
+    },
+  });
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const check = path.join(repoRoot, 'tools/check-release-layout.mjs');
+  assert.throws(
+    () => execFileSync(process.execPath, [check, dist], { stdio: 'pipe' }),
+    /forbidden paths:[\s\S]*client[/\\]assets[/\\]app\.js\.map/,
+  );
+});
+
 test('rejects a release that carries user data', () => {
   const { dist, out } = fixture({
     files: { 'data/accounts.db': 'sqlite' },

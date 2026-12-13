@@ -1,7 +1,7 @@
 # Nowluma 隐私与数据处理说明 / Privacy & Data Handling Notice
 
-- **生效日期 / Effective date:** 2026-11-15
-- **版本 / Version:** 1.3
+- **生效日期 / Effective date:** 2026-12-12
+- **版本 / Version:** 1.4
 - **维护者 / Maintainer:** Nowluma contributors
 - **问题反馈 / Issues:** GitHub issues
 
@@ -30,7 +30,11 @@ QQ 自己的登录状态保存在 QQ 用户目录中。Docker 部署会持久化
 - **版本查询与下载**：查询版本、检测下载线路或下载更新时，会请求 GitHub 和所配置的镜像；协助安装 QQ、Docker 时会访问所选下载来源。这些服务可见 IP 地址、请求路径和常规请求头等网络信息。
 - **远程控制台**：访问控制台、桌面、日志或导出功能的已授权用户可以取得对应内容。反向代理、托管平台及运营者自己的日志规则也可能影响数据处理。
 
-当前源码没有内置使用统计、匿名遥测上报或向项目维护者上传账号、消息的功能，也没有可供关闭这些功能的遥测开关。若未来改变该行为，应同步更新本说明与控制台展示的文档。
+- **帮助我们改进体验**：确认本说明后默认开启。在「偏好设置 → 关于」中可随时关闭。需要从首次启动就停用时，在 `config/runtime.json` 中设置 `"telemetryEnabled": false`。
+  - **Sentry（德国接收端）**：服务端和控制台使用 `config/telemetry-id` 中的随机安装 UUID 关联同一部署的事件，并发送版本、运行环境、筛选后的错误堆栈与日志、指标、追踪和采样性能数据。控制台会抽样记录操作回放，遮盖文字、输入和媒体。该标识不包含 QQ 号；反馈由你主动提交，请省略密码、账号和消息正文。
+  - **PostHog（美国接收端）**：使用同一随机安装 UUID 统计启动、活跃和留存。服务端发送版本、平台、部署方式、控制台操作类型、异常和性能指标，每两分钟汇总一次新收到的 QQ 消息条数，正常退出时补发剩余条数。统计只使用计数，排除 QQ 号和消息正文。
+
+服务商能看到请求来源 IP。关闭后停止发送，已收到的数据按对应项目的保留策略处理。保留配置卷时升级会沿用同一个 UUID。
 
 ### 4. 运营者的选择与责任
 
@@ -67,7 +71,12 @@ Using the relevant features may cause the following communication:
 - **Version queries and downloads:** version checks, download-route probes and updates access GitHub and configured mirrors. Assisted QQ or Docker installation accesses the selected download sources. These services can observe network information such as IP addresses, request paths and ordinary request headers.
 - **Remote console access:** authorized users of the console, desktop, logs or export features can obtain the corresponding content. Reverse proxies, hosting platforms and the operator's logging rules may also affect processing.
 
-The current source contains no built-in usage analytics, anonymous telemetry reporting, or account/message uploads to project maintainers. It has no telemetry switch for disabling such features. Any future change should update this notice and the documents shown in the console.
+- **Help us improve NowLuma:** Enabled by default after you accept this notice. Turn it off under **Settings → About** or set `"telemetryEnabled": false` in `config/runtime.json` before first startup.
+  - **Sentry (German ingestion endpoint):** The server and console use the random installation UUID in `config/telemetry-id` to link events from the same deployment. They send version, runtime, filtered error stacks and logs, metrics, traces and sampled profiles. Console session replays mask text, inputs and media. The UUID contains no QQ number. Feedback is sent when you submit it; leave out passwords, account details and message content.
+  - **PostHog (US ingestion endpoint):** It uses the same random installation UUID to count startups, activity and retention. The server reports version, platform, deployment type, console action categories, errors and performance metrics. It aggregates incoming QQ message counts every two minutes and sends any remainder on normal shutdown. Counts exclude QQ identifiers and message content.
+
+
+Providers can see the source IP. Turning this setting off stops reporting. Previously received data follows each project's retention policy. Upgrades that preserve the configuration volume keep the same UUID.
 
 ### 4. Operator choices and responsibilities
 

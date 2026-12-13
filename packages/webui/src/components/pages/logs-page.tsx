@@ -100,7 +100,7 @@ const LOG_PRESETS: {
     {
         id: 'minimal',
         label: ['精简', 'Minimal'],
-        hint: ['仅 WARN/ERROR · 500 行', 'WARN and ERROR only · 500 lines'],
+        hint: ['WARN/ERROR · 500 行', 'WARN and ERROR · 500 lines'],
         bundle: { visibleLevels: ['warn', 'error'], maxLines: 500, autoScroll: true, wrap: false },
     },
 ];
@@ -623,8 +623,8 @@ export function LogsPage() {
                         <h2 className="cp-page-heading">{t('运行日志', 'Runtime logs')}</h2>
                         <p className="cp-lede">
                             {t(
-                                '读取实时输出；筛选、暂停跟随与清空只影响当前视图。',
-                                'Read live output. Filtering, pausing auto-scroll, and clearing affect only this view.',
+                                '读取实时输出。筛选、暂停跟随和清空会改变这个页面的显示。',
+                                'Read live output. Filtering, pausing auto-scroll, and clearing change what this page shows.',
                             )}
                         </p>
                     </div>
@@ -880,8 +880,8 @@ export function LogsPage() {
                                     </h3>
                                     <p className="max-w-prose text-xs leading-relaxed text-muted-foreground">
                                         {t(
-                                            '普通日志仅影响控制台与实时流；首次登录凭据仅输出到启动终端。 文件等级由环境变量决定，默认为 debug。',
-                                            'This level affects only the console and live stream. First sign-in credentials appear only in the startup terminal. The file log level defaults to DEBUG and is set by an environment variable.',
+                                            '这个设置应用于控制台和实时流。首次登录凭据写入启动终端。文件日志级别由环境变量设置，默认 debug。',
+                                            'This level controls the console and live stream. First sign-in credentials go to the startup terminal. The file log level comes from an environment variable and defaults to DEBUG.',
                                         )}
                                     </p>
                                     <SkeletonSwap
@@ -946,8 +946,8 @@ export function LogsPage() {
                                     </SkeletonSwap>
                                     <p className="text-xs text-muted-foreground">
                                         {t(
-                                            `当前浏览器最多保留 ${maxLines} 行，可通过视图预设切换。`,
-                                            `The browser keeps up to ${maxLines} lines. Change the limit with a view preset.`,
+                                            `浏览器保留最近 ${maxLines} 行。视图预设可以调整上限。`,
+                                            `The browser keeps the latest ${maxLines} lines. View presets change the limit.`,
                                         )}
                                     </p>
                                 </section>
@@ -1057,7 +1057,7 @@ export function LogsPage() {
                 {logsReady && logsError && logs.length > 0 && (
                     <p role="alert" className="cp-inline-notice text-destructive">
                         {t(
-                            `${logsError}；当前显示已读取和实时接收的日志。`,
+                            `${logsError}。当前显示已读取和实时接收的日志。`,
                             `${logsError} Showing previously loaded and live entries.`,
                         )}
                     </p>
@@ -1233,8 +1233,8 @@ export function LogsPage() {
                 onOpenChange={setConfirmClear}
                 title={t('清空当前日志视图？', 'Clear the current log view?')}
                 description={t(
-                    '此操作仅清空浏览器视图中的日志，不会影响服务端的日志缓冲区。',
-                    'This clears only the logs shown in this browser. It does not affect the server log buffer.',
+                    '清空这个页面显示的日志。服务端日志缓冲区保留。',
+                    'Clears the logs shown on this page. The server log buffer is kept.',
                 )}
                 confirmText={t('清空', 'Clear')}
                 destructive

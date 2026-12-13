@@ -201,7 +201,7 @@ export function FileSource({
                     {value && uploadName && !uploading && (
                         <div className="flex items-center gap-2 rounded-lg bg-muted/40 px-2.5 py-1.5 text-meta">
                             <span className="truncate text-muted-foreground">
-                                {t(`已上传:${uploadName}`, `Uploaded: ${uploadName}`)}
+                                {t(`已上传：${uploadName}`, `Uploaded: ${uploadName}`)}
                             </span>
                             <code
                                 className="ml-auto max-w-[55%] truncate font-mono text-muted-foreground/80"

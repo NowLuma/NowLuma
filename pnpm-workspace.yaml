@@ -40,7 +40,24 @@ allowBuilds:
   # @nowluma/sqlite loads the tarball's prebuilds directly; never compile at install time.
   '@appthreat/sqlite3': false
   '@parcel/watcher': true
+  # The release bundles the matching prebuilt profiler, like SQLite.
+  '@sentry/node-cpu-profiler': false
   esbuild: true
 
 # Core and OneBot deliberately share interface types.
 ignoreWorkspaceCycles: true
+
+minimumReleaseAgeExclude:
+  - '@sentry/browser-utils@11.27.0'
+  - '@sentry/browser@11.27.0'
+  - '@sentry/bundler-plugins@11.27.0'
+  - '@sentry/core@11.27.0'
+  - '@sentry/feedback@11.27.0'
+  - '@sentry/node@11.27.0'
+  - '@sentry/opentelemetry@11.27.0'
+  - '@sentry/profiling-node@11.27.0'
+  - '@sentry/react@11.27.0'
+  - '@sentry/replay-canvas@11.27.0'
+  - '@sentry/replay@11.27.0'
+  - '@sentry/server-runtime-injection@11.27.0'
+  - '@sentry/server-utils@11.27.0'

@@ -1,13 +1,16 @@
 import { normalizeOneBotConfig } from '@/lib/onebot-config';
+import { positiveId, validQqLabel } from '@nowluma/common/qq-windows';
+import { DemoWindows, type DemoWindow } from './windows';
 import { assertKernelChoiceInput } from '@/lib/api/kernel';
 import type { KernelSelection } from '@/lib/api/types';
 import { normalizeUpdateSourceConfig } from '@nowluma/common/update-source';
 import type { UpdateSourceConfig } from '@nowluma/common/update-source';
 import { APP_VERSION, ALL_ACCOUNTS_CONFIRMATION } from '@/types';
 import type {
+    AdapterStatus,
     DebugInvokeResult,
+    AccountConnections,
     GlobalSettings,
-    HookProcessInfo,
     LogEntry,
     LogLevel,
     NotificationDeliveryRecord,
@@ -23,14 +26,11 @@ import {
     DEMO_DESKTOP_URL,
     DEMO_NEW_PASSWORD,
     DEMO_PASSWORD,
-    DEMO_PID,
     DEMO_TOTP,
     DEMO_UIN,
     demoActions,
-    demoConfig,
     demoKernelCatalog,
     demoLog,
-    demoProcess,
     demoStorage,
     demoSystem,
     demoSystemSettings,
@@ -74,10 +74,9 @@ type DemoState = {
     totpEnabled: boolean;
     totpPending: boolean;
     recoveryCodes: string[];
-    process: HookProcessInfo;
+    windows: DemoWindows;
     kernelSelections: Map<string, KernelSelection>;
     ui: UiConfig;
-    config: OneBotConfig;
     settings: SystemSettings;
     hasCert: boolean;
     storage: StorageOverviewResponse;
@@ -88,11 +87,11 @@ type DemoState = {
     updatePhase: 'idle' | 'ready' | 'restarting';
     logLevel: LogLevel;
     logs: LogEntry[];
-    messages: Map<number, Body>;
     nextMessageId: number;
     feeds: Set<Feed>;
     listeners: Set<() => void>;
     scenario: DemoScenario;
+    telemetryEnabled?: boolean;
     failNextMutation: boolean;
     backgroundUrl: string | null;
     notice: TutorialText;
@@ -227,6 +226,7 @@ function parseSettingsUpdate(current: SystemSettings, body: Body): SystemSetting
 
 function parseBackup(body: Body): {
     config: OneBotConfig;
+    additional: Map<string, OneBotConfig>;
     ui: UiConfig;
     settings: SystemSettings;
     globalConfig: GlobalSettings;
@@ -239,6 +239,11 @@ function parseBackup(body: Body): {
     }
 
     const config = parseDemoConfig(backup.config);
+    const additional = new Map(
+        Object.entries(object(backup.additional ?? {})).map(
+            ([uin, value]) => [uin, parseDemoConfig(value)] as const,
+        ),
+    );
     const ui = object(backup.ui);
 
     if (!ui.appearance || !ui.layout || !ui.pages) {
@@ -254,6 +259,7 @@ function parseBackup(body: Body): {
     validateDemoShape(notifications, DEMO_NOTIFICATION_SHAPE);
     return {
         config,
+        additional,
         ui: structuredClone(ui) as unknown as UiConfig,
         settings: settings as unknown as SystemSettings,
         globalConfig: globalConfig as unknown as GlobalSettings,
@@ -298,19 +304,17 @@ async function readDemoRequest(input: RequestInfo | URL, init: RequestInit): Pro
     const url = new URL(request?.url ?? String(input), origin);
 
     if (url.origin !== origin) {
-        throw new DemoRequestError(
-            'DEMO: External URLs are blocked',
-            403,
-            { zh: `请在模拟器中访问页面：${url.origin}`, en: `External address: ${url.origin}` },
-        );
+        throw new DemoRequestError('DEMO: External URLs are blocked', 403, {
+            zh: `请在模拟器中访问页面：${url.origin}`,
+            en: `External address: ${url.origin}`,
+        });
     }
 
     if (!url.pathname.startsWith('/api/')) {
-        throw new DemoRequestError(
-            `DEMO: Unsupported API path ${url.pathname}`,
-            404,
-            { zh: `未知页面：${url.pathname}`, en: `Unknown page: ${url.pathname}` },
-        );
+        throw new DemoRequestError(`DEMO: Unsupported API path ${url.pathname}`, 404, {
+            zh: `未知页面：${url.pathname}`,
+            en: `Unknown page: ${url.pathname}`,
+        });
     }
 
     const method = (init.method ?? request?.method ?? 'GET').toUpperCase();
@@ -355,10 +359,9 @@ function createDemoState(): DemoState {
         totpEnabled: false,
         totpPending: false,
         recoveryCodes: ['DEMO-RECOVERY-0001', 'DEMO-RECOVERY-0002'],
-        process: demoProcess(),
+        windows: new DemoWindows(),
         kernelSelections: new Map(),
         ui: demoUi(),
-        config: demoConfig(),
         settings: demoSystemSettings(),
         hasCert: false,
         storage: demoStorage(),
@@ -391,20 +394,8 @@ function createDemoState(): DemoState {
         logLevel: 'info',
         logs: [
             demoLog(1, 'DEMO: Sample console started'),
-            demoLog(2, 'DEMO adapter example: waiting for simulated scan', 'warn'),
+            demoLog(2, 'DEMO HTTP · 127.0.0.1:3000'),
         ],
-        messages: new Map<number, Body>([
-            [
-                100,
-                {
-                    message_id: 100,
-                    user_id: 10002,
-                    message: [{ type: 'text', data: { text: 'DEMO sample message' } }],
-                    raw_message: 'DEMO sample message',
-                    time: 1784851200,
-                },
-            ],
-        ]),
         nextMessageId: 101,
         feeds: new Set(),
         listeners: new Set(),
@@ -426,16 +417,51 @@ function createDemoState(): DemoState {
     };
 }
 
+// Only the native lesson stages a sample download. Docker commands are copyable.
+const NATIVE_DEMO_UPDATE = '99.0.0-demo';
+
 // All effects stay in this instance. There is deliberately no real fetch fallback.
 export class DemoApi {
     private state = createDemoState();
     private revision = 0;
     private readonly chapterLanguage?: TutorialLanguage;
+    private readonly native: boolean;
 
-    // An embedded chapter fixes its language. The free-practice API serves
-    // bilingual notices so switching its UI does not reload the consent gate.
-    constructor(chapterLanguage?: TutorialLanguage) {
+    constructor(chapterLanguage?: TutorialLanguage, native = false) {
         this.chapterLanguage = chapterLanguage;
+        this.native = native;
+
+        if (native) {
+            this.state.settings.vncUrl = '';
+        }
+    }
+
+    private text(zh: string, en: string) {
+        const language =
+            this.chapterLanguage ??
+            (typeof document !== 'undefined' ? document.documentElement.lang : 'en');
+        return language?.startsWith('zh') ? zh : en;
+    }
+
+    desktop(id?: number) {
+        const { slots } = this.state.windows;
+        const slot =
+            id === undefined
+                ? (slots.find((item) => item.process && !item.process.account) ??
+                  slots.find((item) => item.process))
+                : slots.find((item) => item.id === id);
+
+        if (!slot?.process) {
+            return null;
+        }
+
+        return {
+            id: slot.id,
+            title: slot.label || `QQ ${slot.id}`,
+            pid: slot.process.pid,
+            account: slot.account,
+            online: slot.online,
+        };
     }
 
     get tutorialRevision() {
@@ -447,6 +473,9 @@ export class DemoApi {
             ...this.summary,
             ...this.state.tutorial,
             kernelAccepted: this.canLoadKernel(DEMO_UIN),
+            secondPid: this.state.windows.slots[1]?.process?.pid,
+            secondScanned: !!this.state.windows.slots[1]?.process?.account,
+            secondOnline: this.state.windows.slots[1]?.online === true,
             logLevel: this.state.logLevel,
             logRetainDays: this.state.storage.settings.saved.logRetainDays,
             logsBytes: this.state.storage.snapshot.logs.totalBytes,
@@ -468,12 +497,14 @@ export class DemoApi {
         this.state.token = `demo-tutorial-${++this.state.generation}`;
         this.state.consent = true;
         this.state.mustChange = false;
-        this.state.process.account = { uin: DEMO_UIN, nickname: 'DEMO 小光' };
+        const primary = this.state.windows.primary;
+        const process = primary.process!;
+        process.account = primary.account;
 
         if (baseline === 'ready' || baseline === 'offline') {
             const online = baseline === 'ready';
-            this.state.process = {
-                ...this.state.process,
+            primary.process = {
+                ...process,
                 injected: true,
                 connected: online,
                 loggedIn: online,
@@ -481,8 +512,12 @@ export class DemoApi {
                 status: online ? 'online' : 'disconnected',
                 error: online
                     ? ''
-                    : 'DEMO: simulated account offline; inspect logs and diagnostics',
+                    : this.text('QQ 已离线，请打开 QQ 重新登录。', 'Open QQ and sign in again.'),
             };
+
+            if (!online) {
+                this.addLog(primary.process.error, 'error');
+            }
         }
 
         this.emitState();
@@ -507,10 +542,10 @@ export class DemoApi {
             authenticated: this.state.token !== null,
             consent: this.state.consent,
             mustChange: this.state.mustChange,
-            scanned: this.state.process.account !== null,
-            online: this.state.process.status === 'online',
-            stopped: this.state.process.manualStopped === true,
-            messages: this.state.messages.size,
+            scanned: !!this.state.windows.primary.process?.account,
+            online: this.state.windows.primary.online,
+            stopped: this.state.windows.primary.process?.manualStopped === true,
+            messages: this.state.windows.primary.messages.size,
         };
     }
 
@@ -555,6 +590,11 @@ export class DemoApi {
             feeds,
             listeners,
         };
+
+        if (this.native) {
+            this.state.settings.vncUrl = '';
+        }
+
         this.announce({ zh: '练习已重置。', en: 'Practice reset.' });
     }
 
@@ -565,14 +605,20 @@ export class DemoApi {
         }
 
         this.state.scenario = scenario;
+        const { windows } = this.state;
+        const { primary } = windows;
+
+        if (!primary.process && scenario !== 'failure') {
+            windows.start(primary);
+        }
 
         if (scenario === 'ready') {
             this.state.consent = true;
             this.state.mustChange = false;
-            this.scan();
+            this.scan(1);
             const canLoad = this.canLoadKernel(DEMO_UIN);
-            this.state.process = {
-                ...this.state.process,
+            primary.process = {
+                ...primary.process!,
                 injected: canLoad,
                 connected: canLoad,
                 loggedIn: canLoad,
@@ -582,13 +628,13 @@ export class DemoApi {
                 error: '',
             };
         } else if (scenario === 'offline') {
-            this.state.process = {
-                ...this.state.process,
+            primary.process = {
+                ...primary.process!,
                 connected: false,
                 loggedIn: false,
                 status: 'disconnected',
                 manualStopped: false,
-                error: 'DEMO: simulated account offline',
+                error: this.text('QQ 已离线，请打开 QQ 重新登录。', 'Open QQ and sign in again.'),
             };
         }
 
@@ -607,12 +653,19 @@ export class DemoApi {
         );
     }
 
-    scan() {
-        this.state.process.account = { uin: DEMO_UIN, nickname: 'DEMO 小光' };
+    scan(id = 1) {
+        const slot = this.state.windows.slots.find((item) => item.id === id);
+
+        if (!slot?.process) {
+            return;
+        }
+
+        slot.process.account = slot.account;
+        const { uin } = slot.account;
         this.emitState();
         this.announce({
-            zh: `已识别账号 ${DEMO_UIN}。请选择内核并接入。`,
-            en: `Account ${DEMO_UIN} detected. Choose a kernel to attach it.`,
+            zh: `已识别 QQ ${uin}，在进程列表里选择它，点「加载」。`,
+            en: `QQ ${uin} detected. Select its process and choose Load.`,
         });
     }
 
@@ -691,12 +744,33 @@ export class DemoApi {
         }
 
         if (!this.state.consent || this.state.mustChange) {
-            return fakeError('DEMO: Finish practice agreement/password setup first', 403);
+            return fakeError(
+                this.text('请先完成首次设置。', 'Finish the initial setup first.'),
+                403,
+            );
+        }
+
+        if (path === '/api/telemetry' && method === 'GET') {
+            return this.telemetrySettings();
+        }
+
+        if (path === '/api/telemetry' && method === 'POST') {
+            const { enabled } = object(request.body);
+
+            if (typeof enabled !== 'boolean') {
+                return fakeError('Expected a boolean setting', 400);
+            }
+
+            this.state.telemetryEnabled = enabled;
+            return this.telemetrySettings();
         }
 
         if (this.state.scenario === 'failure') {
             return fakeError(
-                'DEMO: API request failed. Choose another scenario or reset the simulator.',
+                this.text(
+                    '当前场景为「接口错误」，请切换场景或重置模拟器。',
+                    'Switch scenarios or reset the simulator to resume normal requests.',
+                ),
                 503,
             );
         }
@@ -704,10 +778,10 @@ export class DemoApi {
         if (method !== 'GET' && this.state.failNextMutation) {
             this.state.failNextMutation = false;
             this.state.tutorial.failedWrite = true;
-            this.addLog('DEMO: Save failed', 'error');
+            this.addLog(this.text('保存失败，请重试。', 'Save failed. Try again.'), 'error');
             this.announce({ zh: '保存失败，请重试。', en: 'Save failed. Try again.' });
             return fakeError(
-                'DEMO: Simulated write failure',
+                this.text('模拟保存失败，请再试一次。', 'Simulated write failure. Try again.'),
                 path.startsWith('/api/kernel/accounts/') ? 500 : 503,
             );
         }
@@ -731,7 +805,10 @@ export class DemoApi {
     private login(body: Body): Response {
         if (body.password !== this.state.password) {
             return fakeError(
-                `DEMO: Use only example password ${this.state.password}. Never enter a real password.`,
+                this.text(
+                    `请填写示例密码：${this.state.password}`,
+                    `Enter the sample password: ${this.state.password}`,
+                ),
                 401,
             );
         }
@@ -830,7 +907,10 @@ export class DemoApi {
                 rules: [
                     {
                         id: 'demo-only',
-                        label: `示例新密码 / Sample new password: ${DEMO_NEW_PASSWORD}`,
+                        label: this.text(
+                            `示例新密码：${DEMO_NEW_PASSWORD}`,
+                            `Sample new password: ${DEMO_NEW_PASSWORD}`,
+                        ),
                         ok: valid,
                     },
                 ],
@@ -843,7 +923,10 @@ export class DemoApi {
                 body.newPassword !== DEMO_NEW_PASSWORD
             ) {
                 return fakeError(
-                    `DEMO: Old password must be the example; new password must be ${DEMO_NEW_PASSWORD}`,
+                    this.text(
+                        `请填写示例新密码：${DEMO_NEW_PASSWORD}`,
+                        `Use the sample new password: ${DEMO_NEW_PASSWORD}`,
+                    ),
                 );
             }
 
@@ -886,7 +969,7 @@ export class DemoApi {
 
         const uin = decodeURIComponent(match[1]);
 
-        if (uin !== DEMO_UIN) {
+        if (!this.state.windows.byUin(uin)) {
             return fakeError('DEMO: Unknown account', 400);
         }
 
@@ -902,7 +985,10 @@ export class DemoApi {
             assertKernelChoiceInput(body);
 
             if (body.kernel === 'rewrite') {
-                return fakeError('当前平台的重写内核尚未验证，暂不可使用', 409);
+                return fakeError(
+                    this.text('请使用兼容内核。', 'Choose the compatibility kernel.'),
+                    409,
+                );
             }
 
             if (!body.riskAccepted) {
@@ -921,9 +1007,80 @@ export class DemoApi {
         return fakeError('DEMO: Unsupported kernel method', 405);
     }
 
-    private processRoute({ path, method, body }: DemoRequest): Response | null {
+    private windowRoute({ path, method, body }: DemoRequest): Response | null {
+        const { windows } = this.state;
+
+        if (method === 'GET' && path === '/api/processes/instances') {
+            return json({ instances: windows.slots.map((slot) => slot.info) });
+        }
+
+        if (method !== 'POST') {
+            return null;
+        }
+
+        if (path === '/api/processes/launch') {
+            const { id, process } = windows.launch();
+            this.emitState();
+            return json({ id, pid: process!.pid }, 202);
+        }
+
+        const match = path.match(/^\/api\/processes\/instances\/([^/]+)\/(start|stop|rename)$/);
+
+        if (!match) {
+            return null;
+        }
+
+        const id = Number(match[1]);
+
+        if (!positiveId(id) || String(id) !== match[1]) {
+            return fakeError('Invalid window ID');
+        }
+
+        const slot = windows.slots.find((item) => item.id === id);
+
+        if (!slot) {
+            return fakeError(this.text('找不到这个 QQ 窗口', 'Window not found'), 404);
+        }
+
+        const action = match[2];
+
+        if (action === 'rename') {
+            if (!validQqLabel(body.label)) {
+                return fakeError(this.text('窗口名称无效', 'Invalid window name'));
+            }
+
+            slot.label = body.label.trim();
+        } else if (action === 'start' && !slot.process) {
+            const result = windows.start(slot);
+            this.emitState();
+            return json(result, 202);
+        } else if (action === 'stop' && slot.process && slot.process.pid === body.pid) {
+            slot.stop();
+        } else {
+            return fakeError(
+                this.text('窗口状态已变化，请刷新后重试', 'Refresh the window list and try again.'),
+                409,
+            );
+        }
+
+        this.emitState();
+        return json({ success: true });
+    }
+
+    private processRoute(request: DemoRequest): Response | null {
+        const { path, method, body } = request;
+        const { windows } = this.state;
+
+        if (!this.native) {
+            const response = this.windowRoute(request);
+
+            if (response) {
+                return response;
+            }
+        }
+
         if (path === '/api/processes' && method === 'GET') {
-            return json({ list: [this.state.process] });
+            return json({ list: windows.processes });
         }
 
         if (path === '/api/qq-list' && method === 'GET') {
@@ -937,70 +1094,94 @@ export class DemoApi {
         const processAction = path.match(/^\/api\/processes\/(\d+)\/(load|unload|refresh)$/);
 
         if (processAction && method === 'POST') {
-            if (Number(processAction[1]) !== DEMO_PID) {
+            const slot = windows.slots.find(
+                (item) => item.process?.pid === Number(processAction[1]),
+            );
+
+            if (!slot?.process) {
                 return fakeError('DEMO: Unknown process', 404);
             }
 
             const action = processAction[2];
+            const process = slot.process;
 
-            if (action === 'refresh' && this.state.process.manualStopped) {
-                return json({ success: true, process: this.state.process });
+            if (action === 'refresh' && (process.manualStopped || slot.online)) {
+                return json({ success: true, process });
             }
 
-            if (action !== 'unload') {
-                if (!this.state.process.account) {
-                    return fakeError('DEMO: Open the mock desktop and simulate a scan first', 409);
+            const connecting = action !== 'unload';
+
+            if (connecting) {
+                if (!process.account) {
+                    return fakeError(
+                        this.text(
+                            '点「打开窗口」，再点「模拟扫码」。',
+                            'Open the window and simulate a scan first.',
+                        ),
+                        409,
+                    );
                 }
 
-                if (!this.canLoadKernel(this.state.process.account.uin)) {
-                    return fakeError('请为此 QQ 账号选择内核并主动确认兼容内核风险', 409);
+                if (!this.canLoadKernel(process.account.uin)) {
+                    return fakeError(
+                        this.text('请先确认接入这个 QQ 账号。', 'Confirm this QQ account first.'),
+                        409,
+                    );
                 }
             }
 
-            this.state.process = {
-                ...this.state.process,
-                injected: action !== 'unload',
-                connected: action !== 'unload',
-                loggedIn: action !== 'unload',
-                uin: action === 'unload' ? '' : DEMO_UIN,
-                status: action === 'unload' ? 'available' : 'online',
-                manualStopped: action === 'unload',
+            const { uin } = slot.account;
+            slot.process = {
+                ...process,
+                injected: connecting,
+                connected: connecting,
+                loggedIn: connecting,
+                uin: connecting ? uin : '',
+                status: connecting ? 'online' : 'available',
+                manualStopped: !connecting,
                 error: '',
             };
             this.emitState();
-            this.addLog(`DEMO: Process ${action} completed`, 'success');
-            this.announce(
-                action === 'unload'
-                    ? { zh: '示例会话已停止。', en: 'Sample session stopped.' }
-                    : { zh: '示例会话已接入。', en: 'Sample session attached.' },
-            );
-            return json({ success: true, process: this.state.process });
+            const notice = connecting
+                ? { zh: `QQ ${uin} 已接入。`, en: `QQ ${uin} connected.` }
+                : { zh: `QQ ${uin} 已断开。`, en: `QQ ${uin} disconnected.` };
+            this.addLog(this.text(notice.zh, notice.en), 'success', uin);
+            this.announce(notice);
+            return json({ success: true, process: slot.process });
         }
 
         const configAccount = path.match(/^\/api\/config\/([^/]+)$/);
 
         if (configAccount) {
-            if (decodeURIComponent(configAccount[1]) !== DEMO_UIN) {
+            const slot = windows.byUin(decodeURIComponent(configAccount[1]));
+
+            if (!slot) {
                 return fakeError('DEMO: Unknown account', 404);
             }
 
             if (method === 'GET') {
-                return json({ config: this.state.config });
+                return json({ config: slot.config });
             }
 
             if (method === 'POST') {
-                this.state.config = parseDemoConfig(body);
-                this.state.tutorial.configSaved = true;
+                slot.config = parseDemoConfig(body);
+
+                if (slot === windows.primary) {
+                    this.state.tutorial.configSaved = true;
+                }
+
                 this.emitState();
-                this.addLog('DEMO: Account configuration saved', 'success');
-                this.announce({ zh: '账号配置已保存。', en: 'Account settings saved.' });
+                const notice = { zh: '账号配置已保存。', en: 'Account settings saved.' };
+                const message = this.text(notice.zh, notice.en);
+                this.addLog(message, 'success', slot.account.uin);
+                this.announce(notice);
                 return json({
-                    config: this.state.config,
+                    config: slot.config,
                     saved: true,
-                    applied: this.state.process.status === 'online',
-                    online: this.state.process.status === 'online',
+                    applied: slot.online,
+                    online: slot.online,
                     errors: [],
-                    message: 'DEMO: Account configuration saved.',
+                    message,
                 });
             }
         }
@@ -1088,6 +1269,18 @@ export class DemoApi {
         return null;
     }
 
+    private telemetrySettings(): Response {
+        return json({
+            enabled: this.state.consent && (this.state.telemetryEnabled ?? true),
+            dsn: null,
+            release: APP_VERSION,
+            environment: 'demo',
+            appVersion: APP_VERSION,
+            deployment: this.native ? 'native' : 'docker',
+            installationId: null,
+        });
+    }
+
     private updateRoute({ path, method, body }: DemoRequest): Response | null {
         if (!path.startsWith('/api/update/')) {
             return null;
@@ -1096,11 +1289,16 @@ export class DemoApi {
         if (path === '/api/update/check' && method === 'GET') {
             return json({
                 current: APP_VERSION,
-                latest: '99.0.0-demo',
-                hasUpdate: true,
+                latest: this.native ? NATIVE_DEMO_UPDATE : APP_VERSION,
+                hasUpdate: this.native,
                 htmlUrl: null,
-                notes: 'DEMO release notes. Download/restart only change memory; no software is downloaded or restarted.',
-                publishedAt: '2026-07-24T00:00:00Z',
+                notes: this.native
+                    ? this.text(
+                          '优化窗口切换与启动速度。',
+                          'Faster startup and smoother window switching.',
+                      )
+                    : null,
+                publishedAt: null,
                 checkedAt: Date.now(),
             });
         }
@@ -1128,10 +1326,32 @@ export class DemoApi {
                         mirror,
                         available: true,
                         latencyMs: 12,
-                        error: 'DEMO result — no network probe',
+                        error: '',
                     }),
                 ),
             });
+        }
+
+        if (!this.native) {
+            const message = this.text('请在服务器上更新镜像', 'Update the image on the server.');
+
+            if (path === '/api/update/status' && method === 'GET') {
+                return json({
+                    current: APP_VERSION,
+                    phase: 'unavailable',
+                    deployment: 'docker',
+                    message,
+                });
+            }
+
+            if (
+                method === 'POST' &&
+                ['/api/update/download', '/api/update/restart'].includes(path)
+            ) {
+                return fakeError(message, 409);
+            }
+
+            return null;
         }
 
         if (path === '/api/update/download' && method === 'POST') {
@@ -1145,13 +1365,22 @@ export class DemoApi {
         return json({
             current: APP_VERSION,
             phase: this.state.updatePhase,
-            ...(this.state.updatePhase === 'idle' ? {} : { version: '99.0.0-demo' }),
+            ...(this.state.updatePhase === 'idle' ? {} : { version: NATIVE_DEMO_UPDATE }),
         });
     }
 
     private systemRoute({ path, method, body }: DemoRequest): Response | null {
         if (path === '/api/system' && method === 'GET') {
-            return json(demoSystem());
+            const system = demoSystem();
+
+            if (this.native && system.deployment) {
+                system.deployment.mode = 'native';
+                system.deployment.desktopAvailable = false;
+                system.deployment.canLaunchQq = false;
+                system.deployment.vncUrl = '';
+            }
+
+            return json(system);
         }
 
         if (path === '/api/system/settings' && (method === 'GET' || method === 'POST')) {
@@ -1165,7 +1394,7 @@ export class DemoApi {
                 settings: this.state.settings,
                 effective: {
                     vncPort: 0,
-                    vncUrl: DEMO_DESKTOP_URL,
+                    vncUrl: this.native ? '' : DEMO_DESKTOP_URL,
                     hookAutoLoad: this.state.settings.hookAutoLoad,
                 },
                 hasCert: this.state.hasCert,
@@ -1181,7 +1410,10 @@ export class DemoApi {
                 (body.cert !== 'DEMO CERTIFICATE' || body.key !== 'DEMO PRIVATE KEY')
             ) {
                 return fakeError(
-                    'DEMO: Use literal DEMO CERTIFICATE and DEMO PRIVATE KEY; never upload real keys',
+                    this.text(
+                        '示例证书填 DEMO CERTIFICATE，私钥填 DEMO PRIVATE KEY。',
+                        'Enter DEMO CERTIFICATE and DEMO PRIVATE KEY.',
+                    ),
                 );
             }
 
@@ -1194,7 +1426,12 @@ export class DemoApi {
             return json({
                 demo: true,
                 version: 1,
-                config: this.state.config,
+                config: this.state.windows.primary.config,
+                additional: Object.fromEntries(
+                    this.state.windows.slots
+                        .slice(1)
+                        .map((slot) => [slot.account.uin, slot.config]),
+                ),
                 ui: this.state.ui,
                 settings: this.state.settings,
                 globalConfig: this.state.globalConfig,
@@ -1204,7 +1441,16 @@ export class DemoApi {
 
         if (path === '/api/system/backup/import' && method === 'POST') {
             const backup = parseBackup(body);
-            this.state.config = backup.config;
+            this.state.windows.primary.config = backup.config;
+
+            for (const [uin, config] of backup.additional) {
+                const slot = this.state.windows.byUin(uin);
+
+                if (slot && slot !== this.state.windows.primary) {
+                    slot.config = config;
+                }
+            }
+
             this.state.ui = backup.ui;
             this.state.ui.appearance.customCss = '';
             this.state.settings = { ...this.state.settings, ...backup.settings };
@@ -1294,7 +1540,7 @@ export class DemoApi {
             this.state.recent = this.state.recent.slice(0, 20);
             return json({
                 success: true,
-                message: 'DEMO: Simulated delivery; no email or webhook was sent',
+                message: this.text('示例通知已送达。', 'Sample notification delivered.'),
                 status: 200,
             });
         }
@@ -1321,7 +1567,7 @@ export class DemoApi {
                 success: true,
                 secret: 'JBSWY3DPEHPK3PXP',
                 otpauthUrl: 'otpauth://totp/DEMO?secret=JBSWY3DPEHPK3PXP&issuer=DEMO',
-                issuer: 'DEMO example — never enroll',
+                issuer: 'NowLuma DEMO',
                 accountName: 'DEMO',
             });
         }
@@ -1367,33 +1613,42 @@ export class DemoApi {
 
     private debugRoute({ path, method, body, raw, signal }: DemoRequest): Response | null {
         if (path === '/api/debug/actions' && method === 'GET') {
+            const actions = demoActions((zh, en) => this.text(zh, en));
+            const categories = new Map<string, number>();
+
+            for (const { category } of actions) {
+                if (category) {
+                    categories.set(category, (categories.get(category) ?? 0) + 1);
+                }
+            }
+
             return json({
-                actions: demoActions,
-                categories: [...new Set(demoActions.map((action) => action.category))].map(
-                    (category) => ({
-                        category,
-                        count: demoActions.filter((action) => action.category === category).length,
-                    }),
-                ),
+                actions,
+                categories: [...categories].map(([category, count]) => ({ category, count })),
             });
         }
 
         if (['/api/debug/invoke', '/api/debug/invoke-stream'].includes(path) && method === 'POST') {
-            if (body.uin !== DEMO_UIN) {
+            const slot = this.state.windows.byUin(body.uin);
+
+            if (!slot) {
                 return fakeError('DEMO: Unknown account', 404);
             }
 
-            if (this.state.process.status !== 'online') {
-                return fakeError('DEMO: Account offline', 409);
+            if (!slot.online) {
+                return fakeError(
+                    this.text('QQ 已离线，请重新登录。', 'Account offline. Sign in again.'),
+                    409,
+                );
             }
 
             const params = object(body.params);
-            const result = this.invoke(String(body.action), params);
+            const result = this.invoke(slot, String(body.action), params);
             this.state.feeds.forEach((feed) => {
                 if (feed.path === '/api/debug/stream') {
                     feed.send({
                         kind: 'action',
-                        uin: DEMO_UIN,
+                        uin: slot.account.uin,
                         action: body.action,
                         params,
                         response: result,
@@ -1420,7 +1675,7 @@ export class DemoApi {
                 status: 'ok',
                 path: '/DEMO/memory/upload',
                 size: file.size,
-                message: 'DEMO: File metadata only; no disk upload',
+                message: this.text('已读取文件信息。', 'File details loaded.'),
             });
         }
 
@@ -1434,57 +1689,90 @@ export class DemoApi {
     }
 
     private accounts() {
-        return this.state.process.status === 'online'
-            ? [{ uin: DEMO_UIN, nickname: 'DEMO 小光' }]
-            : [];
+        return this.state.windows.slots.filter((slot) => slot.online).map((slot) => slot.account);
     }
 
-    private connections() {
-        return this.accounts().map((account) => ({
-            ...account,
-            adapters: [
-                ...this.state.config.networks.httpServers.map((network) => ({
-                    name: network.name,
-                    kind: 'httpServer',
-                    status: network.enabled === false ? 'disabled' : 'ok',
-                    detail: 'Sample HTTP listener',
-                })),
-                ...this.state.config.networks.httpClients.map((network) => ({
-                    name: network.name,
-                    kind: 'httpClient',
-                    status: network.enabled === false ? 'disabled' : 'ok',
-                    detail: 'Sample HTTP client',
-                })),
-                ...this.state.config.networks.wsServers.map((network) => ({
-                    name: network.name,
-                    kind: 'wsServer',
-                    status: network.enabled === false ? 'disabled' : 'ok',
-                    detail: 'Sample WebSocket listener',
-                })),
-                ...this.state.config.networks.wsClients.map((network) => ({
-                    name: network.name,
-                    kind: 'wsClient',
-                    status: network.enabled === false ? 'disabled' : 'ok',
-                    detail: 'Sample WebSocket client',
-                })),
-            ],
-        }));
+    private connections(): AccountConnections[] {
+        return this.state.windows.slots
+            .filter((slot) => slot.online)
+            .map(({ account, config }) => {
+                const adapter =
+                    (kind: AdapterStatus['kind'], detail: string) =>
+                    (network: { name: string; enabled?: boolean }) =>
+                        ({
+                            name: network.name,
+                            kind,
+                            status: network.enabled === false ? 'disabled' : 'ok',
+                            detail:
+                                network.enabled === false
+                                    ? this.text('已停用', 'Disabled')
+                                    : detail,
+                        }) satisfies AdapterStatus;
+                return {
+                    ...account,
+                    adapters: [
+                        ...config.networks.httpServers.map(
+                            adapter(
+                                'httpServer',
+                                this.text('HTTP 服务已启动', 'HTTP server listening'),
+                            ),
+                        ),
+                        ...config.networks.httpClients.map(
+                            adapter(
+                                'httpClient',
+                                this.text('HTTP 上报已启用', 'HTTP reporting enabled'),
+                            ),
+                        ),
+                        ...config.networks.wsServers.map(
+                            adapter(
+                                'wsServer',
+                                this.text('WebSocket 服务已启动', 'WebSocket server listening'),
+                            ),
+                        ),
+                        ...config.networks.wsClients.map(
+                            adapter(
+                                'wsClient',
+                                this.text('WebSocket 已连接', 'WebSocket connected'),
+                            ),
+                        ),
+                    ],
+                };
+            });
     }
 
     private emitState() {
         for (const feed of this.state.feeds) {
             if (feed.path === '/api/state/stream') {
-                feed.send({ resource: 'processes', data: [this.state.process] });
+                feed.send({ resource: 'processes', data: this.state.windows.processes });
                 feed.send({ resource: 'qq-list', data: this.accounts() });
                 feed.send({ resource: 'connections', data: this.connections() });
             }
         }
 
-        this.state.storage.snapshot.accounts[0].online = this.state.process.status === 'online';
+        const { accounts } = this.state.storage.snapshot;
+        const stored = new Map(accounts.map((account) => [account.uin, account]));
+
+        for (const slot of this.state.windows.slots) {
+            const account = stored.get(slot.account.uin);
+
+            if (account) {
+                account.online = slot.online;
+            } else if (slot.online) {
+                accounts.push({
+                    ...slot.account,
+                    online: true,
+                    messagesBytes: 0,
+                    mediaBytes: 0,
+                    reactionsBytes: 0,
+                    totalBytes: 0,
+                });
+            }
+        }
     }
 
-    private addLog(message: string, level: LogLevel = 'info') {
+    private addLog(message: string, level: LogLevel = 'info', uin = DEMO_UIN) {
         const log = demoLog((this.state.logs.at(-1)?.id ?? 0) + 1, message, level);
+        log.uin = Number(uin);
         this.state.logs = [...this.state.logs.slice(-199), log];
         this.state.feeds.forEach((feed) => {
             if (feed.path === '/api/logs/stream') {
@@ -1592,12 +1880,14 @@ export class DemoApi {
         return fakeError(`DEMO: Unsupported endpoint ${method} ${path}`, 404);
     }
 
-    private invoke(action: string, params: Body): DebugInvokeResult {
+    private invoke(slot: DemoWindow, action: string, params: Body): DebugInvokeResult {
+        const { uin, nickname } = slot.account;
+        const { messages } = slot;
         let data: unknown;
 
         switch (action) {
             case 'get_login_info':
-                data = { user_id: Number(DEMO_UIN), nickname: 'DEMO 小光' };
+                data = { user_id: Number(uin), nickname };
                 break;
             case 'get_friend_list':
                 data = [{ user_id: 10002, nickname: 'DEMO friend', remark: 'DEMO contact' }];
@@ -1628,10 +1918,17 @@ export class DemoApi {
                 ];
                 break;
             case 'get_msg':
-                data = this.state.messages.get(Number(params.message_id));
+                data = messages.get(Number(params.message_id));
 
                 if (!data) {
-                    return { status: 'failed', retcode: 1404, message: 'DEMO: Message not found' };
+                    return {
+                        status: 'failed',
+                        retcode: 1404,
+                        message: this.text(
+                            '找不到这条消息，请检查消息 ID。',
+                            'Message not found. Check the message ID.',
+                        ),
+                    };
                 }
 
                 if (Number(params.message_id) === this.state.tutorial.sentMessageId) {
@@ -1656,8 +1953,10 @@ export class DemoApi {
                     return {
                         status: 'failed',
                         retcode: 1400,
-                        message:
-                            'DEMO: Choose sample contact 10002 / group 20001 and a non-empty message',
+                        message: this.text(
+                            '请填写消息内容。示例好友是 10002，示例群是 20001。',
+                            'Enter a message for sample contact 10002 or group 20001.',
+                        ),
                     };
                 }
 
@@ -1673,21 +1972,21 @@ export class DemoApi {
                               .join('');
                 const messageId = this.state.nextMessageId++;
 
-                if (action === 'send_private_msg' && text === '#nl') {
+                if (uin === DEMO_UIN && action === 'send_private_msg' && text === '#nl') {
                     this.state.tutorial.sentMessageId = messageId;
                 }
 
-                this.state.messages.set(messageId, {
+                messages.set(messageId, {
                     message_id: messageId,
                     user_id: 10002,
                     ...(group ? { group_id: 20001 } : {}),
                     message,
                     time: Math.floor(Date.now() / 1000),
-                    sender: { user_id: Number(DEMO_UIN), nickname: 'DEMO 小光' },
+                    sender: { user_id: Number(uin), nickname },
                 });
 
-                if (this.state.messages.size > 100) {
-                    this.state.messages.delete(this.state.messages.keys().next().value!);
+                if (messages.size > 100) {
+                    messages.delete(messages.keys().next().value!);
                 }
 
                 this.addLog(
@@ -1695,12 +1994,13 @@ export class DemoApi {
                         ? `DEMO: #nl sample reply recorded (message ${messageId})`
                         : `DEMO: Sample message ${messageId} recorded`,
                     'success',
+                    uin,
                 );
                 this.state.feeds.forEach((feed) => {
                     if (feed.path === '/api/debug/stream') {
                         feed.send({
                             kind: 'event',
-                            uin: DEMO_UIN,
+                            uin,
                             event: {
                                 post_type: 'message',
                                 message_type: group ? 'group' : 'private',
@@ -1729,7 +2029,12 @@ export class DemoApi {
                 };
         }
 
-        return { status: 'ok', retcode: 0, data, message: 'DEMO: Action completed.' };
+        return {
+            status: 'ok',
+            retcode: 0,
+            data,
+            message: this.text('调用成功。', 'Action complete.'),
+        };
     }
 
     private cleanup(body: Body): Response {
@@ -1737,6 +2042,7 @@ export class DemoApi {
         const snapshot = this.state.storage.snapshot;
         let freedBytes: number;
         let deletedFiles: number;
+        let uins: string[] = [];
 
         if (request.scope === 'logs') {
             // The real transport closes old writers, clears their files, and reopens empty writers.
@@ -1758,7 +2064,12 @@ export class DemoApi {
                 return fakeError('DEMO: Invalid cleanup category');
             }
 
-            if (request.scope === 'account' && request.uin !== DEMO_UIN) {
+            const accounts =
+                request.scope === 'account'
+                    ? snapshot.accounts.filter((item) => item.uin === request.uin)
+                    : snapshot.accounts;
+
+            if (!accounts.length) {
                 return fakeError('DEMO: Unknown cleanup account', 404);
             }
 
@@ -1769,25 +2080,45 @@ export class DemoApi {
                 return fakeError('DEMO: Explicit all-account confirmation required');
             }
 
-            const account = snapshot.accounts[0];
-            const field = `${request.category}Bytes` as
-                'messagesBytes' | 'mediaBytes' | 'reactionsBytes';
-            freedBytes = account[field];
-            account[field] = 0;
-            account.totalBytes -= freedBytes;
-            deletedFiles = freedBytes ? 1 : 0;
+            if (accounts.some((account) => account.online)) {
+                return fakeError(
+                    this.text('请先断开要清理的账号。', 'Disconnect the selected accounts first.'),
+                    409,
+                );
+            }
+
+            uins = accounts.map((account) => account.uin);
+            const field = `${request.category}Bytes` as const;
+            freedBytes = 0;
+            deletedFiles = 0;
+
+            for (const account of accounts) {
+                if (account[field]) {
+                    deletedFiles++;
+                }
+
+                freedBytes += account[field];
+                account.totalBytes -= account[field];
+                account[field] = 0;
+
+                if (request.category === 'messages') {
+                    this.state.windows.byUin(account.uin)?.messages.clear();
+                }
+            }
         } else {
             return fakeError('DEMO: Unknown cleanup scope');
         }
 
+        const accountDataBytes = snapshot.accounts.reduce(
+            (sum, account) => sum + account.totalBytes,
+            0,
+        );
         snapshot.totals = {
             logsBytes: snapshot.logs.totalBytes,
             temporaryBytes: snapshot.temporary.totalBytes,
-            accountDataBytes: snapshot.accounts[0].totalBytes,
+            accountDataBytes,
             managedBytes:
-                snapshot.logs.totalBytes +
-                snapshot.temporary.totalBytes +
-                snapshot.accounts[0].totalBytes,
+                snapshot.logs.totalBytes + snapshot.temporary.totalBytes + accountDataBytes,
         };
         const lastCleanup = {
             at: new Date().toISOString(),
@@ -1822,7 +2153,7 @@ export class DemoApi {
                 skippedActiveItems:
                     request.scope === 'temporary' ? snapshot.temporary.activeItemCount : 0,
                 status: snapshot.logs,
-                ...('category' in request ? { category: request.category, uins: [DEMO_UIN] } : {}),
+                ...('category' in request ? { category: request.category, uins } : {}),
             },
             snapshot,
             lastCleanup,

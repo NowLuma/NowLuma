@@ -6,6 +6,7 @@ export const TUTORIAL_IDS = [
     'first-run',
     'overview',
     'qq-connection',
+    'multi-qq',
     'onebot-config',
     'logs',
     'debug',

@@ -40,6 +40,7 @@ const state = vi.hoisted(() => ({
             exportBackup: vi.fn(),
         },
         storage: { get: vi.fn(), cleanup: vi.fn(), saveSettings: vi.fn() },
+        update: { status: vi.fn() },
         notifications: { getConfig: vi.fn(), saveConfig: vi.fn(), test: vi.fn() },
         totp: {
             status: vi.fn(),
@@ -266,6 +267,7 @@ beforeEach(() => {
     state.updateInfo = update();
     state.updateError = null;
     state.refreshUpdate.mockReset();
+    state.api.update.status.mockReset();
     state.api.systemSettings.get.mockReset().mockResolvedValue(system());
     state.api.systemSettings.save
         .mockReset()
@@ -581,6 +583,39 @@ describe('settings read and mutation failures', () => {
         expect(text(tree)).not.toContain('发现新版本');
         expect(text(tree)).not.toContain('stale release notes');
         expect(action(tree, '重新检查').props.disabled).toBe(false);
+    });
+
+    const docker = { phase: 'unavailable', deployment: 'docker' };
+    it.each([
+        { name: 'up-to-date Docker', status: docker, info: update(), command: 'nowluma update' },
+        { name: 'up-to-date native', status: { phase: 'idle' }, info: update() },
+        { name: 'older published release', status: docker, info: update({ latest: '2.4.0' }) },
+        { name: 'disabled check', status: docker, info: update({ error: 'disabled' }) },
+        {
+            name: 'failed refresh with a stale release',
+            status: docker,
+            info: update({ latest: '2.6.0', hasUpdate: true }),
+            error: '更新来源读取失败',
+        },
+    ])('selects the update action for $name', async ({ status, info, error, command }) => {
+        state.updateInfo = info;
+        state.updateError = error ?? null;
+        state.api.update.status.mockResolvedValue(status);
+        const installer = child(updateGroup(), 'UpdateInstaller');
+        const renderInstaller = () =>
+            dialogHost.render(() => (installer.type as ChildRenderer)(installer.props));
+        renderInstaller();
+        await flush();
+        const tree = renderInstaller();
+
+        if (!command) {
+            expect(tree).toBeNull();
+            return;
+        }
+
+        const panel = recoveryHost.render(() => (tree.type as ChildRenderer)(tree.props));
+        expect(text(panel)).toContain(command);
+        expect(text(panel)).not.toContain('下载更新');
     });
 
     it('publishes a failed update result rather than a latest-version success notice', async () => {

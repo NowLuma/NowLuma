@@ -28,14 +28,14 @@ export function AccountPanel() {
                                 {t('已更新（', 'Updated (')}
                                 {new Date(pwdSavedAt).toLocaleTimeString()}
                                 {t(
-                                    '）— 其他设备的会话已失效。',
-                                    ') — other device sessions have been revoked.',
+                                    '）。其他设备的会话已退出。',
+                                    '). Other devices have been signed out.',
                                 )}
                             </span>
                         ) : (
                             t(
-                                '修改后其他设备的会话将立即失效。',
-                                'Other device sessions are revoked immediately after the change.',
+                                '修改后其他设备的会话会立即退出。',
+                                'Other devices are signed out immediately after the change.',
                             )
                         )
                     }
@@ -50,8 +50,8 @@ export function AccountPanel() {
                     </summary>
                     <p className="max-w-prose leading-relaxed">
                         {t(
-                            '管理员账号为 admin；密码以 scrypt 哈希保存在',
-                            'The admin account is admin; the password is stored as a scrypt hash in',
+                            '管理员账号为 admin。密码以 scrypt 哈希保存在',
+                            'The admin account is admin. The password is stored as a scrypt hash in',
                         )}{' '}
                         <code className="font-mono">config/webui.json</code>
                         {t('。', '.')}
@@ -82,8 +82,8 @@ export function AccountPanel() {
                 onOpenChange={setConfirmLogout}
                 title={t('确认退出登录？', 'Sign out?')}
                 description={t(
-                    '退出后将清除当前会话令牌，需要重新输入访问密码才能进入控制台。',
-                    'Signing out clears the current session token; the access password is required to return to the console.',
+                    '退出后会清除当前会话令牌。再次进入控制台需要输入访问密码。',
+                    'Signing out clears the current session token. Return to the console with your access password.',
                 )}
                 confirmText={t('退出登录', 'Sign out')}
                 cancelText={t('取消', 'Cancel')}

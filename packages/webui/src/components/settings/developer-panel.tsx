@@ -23,10 +23,7 @@ export function DeveloperPanel() {
             <Group title={t('交互演练', 'Interaction tests')} icon={Bug}>
                 <SettingRow
                     label={t('首次使用引导', 'First-run setup')}
-                    hint={t(
-                        '预览首次使用引导。',
-                        'Preview first-run setup.',
-                    )}
+                    hint={t('预览首次使用引导。', 'Preview first-run setup.')}
                 >
                     <Button variant="glass" size="sm" onClick={() => setConfirmOnboarding(true)}>
                         <RotateCcw className="size-4" /> {t('进入演练', 'Replay setup')}
@@ -35,7 +32,7 @@ export function DeveloperPanel() {
                 <SettingRow
                     label={t('崩溃界面', 'Crash screen')}
                     hint={t(
-                        '展示页面异常界面；选择“重试”返回。',
+                        '展示页面异常界面。点“重试”即可返回。',
                         'Show the page error screen. Select Retry to return.',
                     )}
                 >

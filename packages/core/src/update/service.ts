@@ -10,7 +10,7 @@ import { releaseChannel } from './release';
 const log = createLogger('Update');
 
 export type UpdateState =
-    | { phase: 'unavailable'; message: string }
+    | { phase: 'unavailable'; message: string; deployment?: 'docker' }
     | { phase: 'idle' }
     | { phase: 'downloading' | 'ready' | 'restarting'; version: string }
     | { phase: 'error'; message: string };
@@ -31,7 +31,7 @@ export async function createUpdateService(
         options.isContainer ??
         (existsSync('/.dockerenv') || Boolean(process.env.container))
     ) {
-        state = { phase: 'unavailable', message: '请更新容器镜像' };
+        state = { phase: 'unavailable', deployment: 'docker', message: '请在服务器上更新镜像' };
     } else {
         const manifest = await readManifest(root);
         target = manifest.target;

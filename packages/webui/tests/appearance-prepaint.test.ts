@@ -8,7 +8,11 @@ if (!bootstrap) {
     throw new Error('Missing appearance prepaint bootstrap');
 }
 
-function runPrepaint(appearance: Record<string, unknown>, systemReduce = false) {
+function runPrepaint(
+    appearance: Record<string, unknown>,
+    systemReduce = false,
+    systemTheme: 'light' | 'dark' = 'light',
+) {
     const attributes = new Map<string, string>([['data-no-motion', '1']]);
     const raw = JSON.stringify(appearance);
     const setItem = vi.fn();
@@ -26,13 +30,15 @@ function runPrepaint(appearance: Record<string, unknown>, systemReduce = false) 
         },
         window: {
             matchMedia: (query: string) => ({
-                matches: query === '(prefers-reduced-motion: reduce)' && systemReduce,
+                matches:
+                    query === '(prefers-reduced-motion: reduce)'
+                        ? systemReduce
+                        : query === '(prefers-color-scheme: dark)' && systemTheme === 'dark',
             }),
         },
     });
     return { attributes, setItem, raw };
 }
-
 
 describe('manual appearance prepaint', () => {
     it.each(['auto', 'high', 'low'] as const)(
@@ -48,7 +54,9 @@ describe('manual appearance prepaint', () => {
                 uiScale: 1.1,
             };
             const result = runPrepaint(appearance);
-            expect(result.attributes.get('data-low-performance')).toBe(performanceMode === 'low' ? '1' : '0');
+            expect(result.attributes.get('data-low-performance')).toBe(
+                performanceMode === 'low' ? '1' : '0',
+            );
             expect(result.attributes.get('data-no-motion')).toBe('1');
             expect(result.attributes.get('data-reduce-motion')).toBe('1');
             expect(result.attributes.get('data-palette')).toBe('nord');
@@ -56,6 +64,15 @@ describe('manual appearance prepaint', () => {
             expect(JSON.parse(result.raw)).toEqual(appearance);
         },
     );
+
+    it('follows the OS theme when a new install has no saved appearance', () => {
+        const result = runPrepaint({}, false, 'dark');
+        expect(result.attributes.get('data-theme')).toBe('dark');
+        expect(result.setItem).not.toHaveBeenCalled();
+
+        const light = runPrepaint({}, false, 'light');
+        expect(light.attributes.get('data-theme')).toBe('light');
+    });
 
     it('keeps OS accessibility reduction separate from the positive manual motion choice', () => {
         const result = runPrepaint({ performanceMode: 'low', disableMotion: false }, true);

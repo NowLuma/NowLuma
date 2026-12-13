@@ -61,8 +61,8 @@ export function DebugPage() {
                         <h2 className="cp-page-heading">{t('开发者工具', 'Developer tools')}</h2>
                         <p className="cp-lede">
                             {t(
-                                '选择实际账号调用接口，构建消息并阅读运行结果。',
-                                'Use a connected account to run actions, compose messages, and inspect the results.',
+                                '选择一个已连接的账号，调用接口、编写消息并查看结果。',
+                                'Choose a connected account to run actions, compose messages, and inspect the results.',
                             )}
                         </p>
                     </div>

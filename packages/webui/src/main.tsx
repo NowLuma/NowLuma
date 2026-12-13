@@ -5,6 +5,7 @@ import App from './App.tsx';
 import { prepareTargetAppearance } from './appearance/runtime';
 import { initialLanguage, LocaleProvider, translator } from './i18n';
 import { APP_NAME } from './types';
+import { reportReactError, watchReporting } from './telemetry/browser';
 
 const root = document.getElementById('root')!;
 const language = initialLanguage(window);
@@ -15,10 +16,14 @@ document.title = title(language);
 
 void prepareTargetAppearance()
     .then(() => {
-        createRoot(root).render(
+        createRoot(root, {
+            onCaughtError: reportReactError,
+            onUncaughtError: reportReactError,
+            onRecoverableError: reportReactError,
+        }).render(
             <StrictMode>
                 <LocaleProvider initial={language} title={title}>
-                    <App />
+                    <App watchReporting={watchReporting} />
                 </LocaleProvider>
             </StrictMode>,
         );

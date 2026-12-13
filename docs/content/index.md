@@ -1,45 +1,48 @@
 ---
 layout: home
-title: Nowluma — 自托管 QQ 与 OneBot 控制台
-description: 自托管 QQ 会话与 OneBot v11，管理机器人连接、运行日志和调试。提供 Windows x64、Linux Lite 与 Linux Docker 安装入口。
+title: NowLuma · QQ 机器人控制台
+description: 在自己的电脑或服务器上运行 NowLuma，管理多个 QQ 账号，连接 OneBot v11 机器人，查看消息和运行日志。
 hero:
-  name: Nowluma
-  text: QQ 会话与 OneBot v11
-  tagline: 在自己的设备上运行，用浏览器管理 QQ 会话、机器人连接和运行日志。
+  name: NowLuma
+  text: QQ 机器人控制台
+  tagline: 在自己的电脑或服务器上运行。打开浏览器，就能管理多个 QQ 账号、连接机器人、查看收发记录。
+  image:
+    light: /images/tutorials/overview.png
+    dark: /images/tutorials/overview-dark.png
+    alt: NowLuma 工作台上的 QQ 会话、机器人连接和运行记录
   actions:
     - theme: brand
-      text: 下载发行包
-      link: https://github.com/NowLuma/NowLuma/releases
+      text: 开始使用 →
+      link: /zh/index.html#start
     - theme: alt
-      text: 阅读文档
-      link: /zh/index.html
+      text: 体验控制台
+      link: /demo/?tutorial=overview&lang=zh
+      target: _self
 features:
-  - title: QQ 会话
-    details: 查看进程、账号和连接状态。Linux Docker 部署还能在控制台打开 QQ 桌面。
-  - title: 机器人连接
-    details: 按账号配置 OneBot v11 的 HTTP 和 WebSocket 端点，接入你自己的机器人。
-  - title: 日志与调试
-    details: 查看实时日志、导出记录，在控制台测试接口和检查返回结果。
+  - title: 管理多个 QQ
+    details: 在 Docker 桌面新开 QQ 窗口，为每个账号单独设置连接。
+    link: /zh/multi-qq.html
+    linkText: 添加第二个账号
+  - title: 接入 OneBot v11
+    details: 按机器人框架的要求选择 HTTP 或 WebSocket，填好地址和令牌。
+    link: /zh/onebot-config.html
+    linkText: 配置机器人连接
+  - title: 排查收发问题
+    details: 从运行记录找到出错的环节，再到调试工具里试发一条消息。
+    link: /zh/troubleshooting.html#机器人连接
+    linkText: 机器人没回复？
 ---
 
-## 下载与安装 {#downloads}
+## 直接安装 {#downloads}
 
-Linux 不需要浏览器下载：在终端运行命令即可。Windows 使用发行页的单文件 EXE。
-
-- **Linux Docker（amd64，推荐）**：在 Bash 终端运行安装向导。向导检查 Docker 与 Compose v2，默认只发布到本机回环；公网模式必须显式选择并确认风险。
-- [Linux x64 Lite](/zh/install-native.html#linux-lite)：在终端下载并核对 `SHA256SUMS`，解压后运行 `bash launcher.sh`。
-- [Windows x64](/zh/install-native.html#windows)：从发行页下载内置运行环境的单文件 EXE（未签名）。
-
-Linux Docker 安装命令：
+**Linux 服务器** · 在终端运行以下命令，按提示安装 Docker 和 NowLuma。
 
 ```bash
 bash <(curl -qfsSL --proto =https https://nowluma.github.io/NowLuma/install.sh || echo 'exit 1')
 ```
 
-Docker 安装完成后用 `nowluma` 管理服务：直接运行显示数字菜单，也可用 `nowluma start`、`stop`、`restart`、`logs`、`doctor`、`pull`、`update`。旧安装可继续使用 `bash deploy/manage.sh`。
+安装完成后输入 `nowluma` 打开管理菜单。[查看 Docker 安装步骤](/zh/install-docker.html#安装向导)
 
-Windows 发行文件、Linux Lite 包与校验值都发布在 [GitHub 发行页](https://github.com/NowLuma/NowLuma/releases)。
+**桌面电脑** · [Windows x64 启动器](/zh/install-native.html#windows)　/　[Linux Lite 终端安装](/zh/install-native.html#linux-lite)
 
-## 先试用，再部署
-
-[打开模拟器](/demo/) 用示例数据熟悉控制台。部署完成后，按[首次启动指南](/zh/first-run.html)进入自己的控制台。
+[浏览全部文档](/zh/index.html)　·　[English guide](/en/index.html#start)　·　[发行记录与校验值](https://github.com/NowLuma/NowLuma/releases)
