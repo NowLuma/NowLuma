@@ -16,6 +16,7 @@ import { BRAND_LOGO_URL } from '@/brand';
 import { useT } from '@/i18n';
 import { SkeletonSwap } from '@/components/interior/skeleton-swap';
 import { Group, SettingRow } from '@/components/settings/settings-controls';
+import { TelemetryPanel } from '@/components/settings/telemetry-panel';
 import { UpdateInstaller } from '@/components/settings/update-installer';
 import { UpdateSources } from '@/components/settings/update-sources';
 import { Button } from '@/components/ui/button';
@@ -73,6 +74,7 @@ function UpdateGroup() {
 
     const disabledCheck = !resources.updateInfo.error && updateInfo?.error === 'disabled';
     const updateError = resources.updateInfo.error || (!disabledCheck ? updateInfo?.error : null);
+    const release = !updateError && !disabledCheck ? updateInfo : null;
 
     let status: ReactNode;
 
@@ -97,37 +99,37 @@ function UpdateGroup() {
     // Rich detail block, only when an update is available (narrows `latest`).
     let detail: ReactNode = null;
 
-    if (!updateError && !disabledCheck && updateInfo?.hasUpdate && updateInfo.latest) {
-        const latest = updateInfo.latest;
+    if (release?.hasUpdate && release.latest) {
+        const latest = release.latest;
         detail = (
             <div className="flex min-w-0 flex-col gap-3 py-3 text-left">
                 <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">v{latest}</span>
-                    {updateInfo.publishedAt && (
+                    {release.publishedAt && (
                         <span className="ml-auto text-meta tabular-nums text-muted-foreground">
-                            {new Date(updateInfo.publishedAt).toLocaleDateString()}
+                            {new Date(release.publishedAt).toLocaleDateString()}
                         </span>
                     )}
                 </div>
                 <p className="text-xs text-muted-foreground">
                     {t(
-                        `当前 v${updateInfo.current} → 最新 v${latest}`,
-                        `Current v${updateInfo.current} → Latest v${latest}`,
+                        `当前 v${release.current} → 最新 v${latest}`,
+                        `Current v${release.current} → Latest v${latest}`,
                     )}
                 </p>
-                {updateInfo.notes && (
+                {release.notes && (
                     <details className="text-xs text-muted-foreground">
                         <summary className="min-h-11 cursor-pointer py-3 font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
                             {t('版本变更', 'Changes')}
                         </summary>
                         <pre className="max-w-prose whitespace-pre-wrap break-words border-l pl-4 font-mono text-xs leading-relaxed">
-                            {updateInfo.notes}
+                            {release.notes}
                         </pre>
                     </details>
                 )}
-                {updateInfo.htmlUrl && (
+                {release.htmlUrl && (
                     <Button asChild variant="glass" size="sm" className="self-start">
-                        <a href={updateInfo.htmlUrl} target="_blank" rel="noreferrer noopener">
+                        <a href={release.htmlUrl} target="_blank" rel="noreferrer noopener">
                             <ExternalLink className="size-4" /> {t('发布说明', 'Release notes')}
                         </a>
                     </Button>
@@ -174,13 +176,7 @@ function UpdateGroup() {
                 </p>
             )}
             <UpdateSources />
-            <UpdateInstaller
-                version={
-                    !updateError && !disabledCheck && updateInfo?.hasUpdate
-                        ? updateInfo.latest
-                        : null
-                }
-            />
+            <UpdateInstaller release={release} />
         </Group>
     );
 }
@@ -191,12 +187,12 @@ export function AboutPanel() {
     return (
         <div className="flex min-w-0 flex-col gap-7">
             <header
-                aria-label="Nowluma"
+                aria-label="NowLuma"
                 className="flex flex-wrap items-center gap-3 border-b pb-5"
             >
                 <img src={BRAND_LOGO_URL} alt="" className="size-9 shrink-0 object-contain" />
                 <div className="min-w-0 flex-1">
-                    <h2 className="font-serif text-xl font-semibold tracking-tight">Nowluma</h2>
+                    <h2 className="font-serif text-xl font-semibold tracking-tight">NowLuma</h2>
                     <p className="mt-1 text-xs text-muted-foreground">QQ NT · OneBot v11</p>
                 </div>
                 <code className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -205,11 +201,12 @@ export function AboutPanel() {
             </header>
 
             <UpdateGroup />
+            <TelemetryPanel />
 
             <Group
                 title={t('项目与许可', 'Project and licensing')}
                 icon={Scale}
-                description="© 2026 Nowluma contributors"
+                description="© 2026 NowLuma contributors"
             >
                 <SettingRow label={t('源代码', 'Source code')}>
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
@@ -220,15 +217,15 @@ export function AboutPanel() {
                             {t('发行版', 'Releases')}
                         </AboutLink>
                         <AboutLink href={`${REPO_URL}/issues`} icon={Bug}>
-                            {t('反馈问题', 'Report an issue')}
+                            {t('GitHub 议题', 'GitHub Issues')}
                         </AboutLink>
                     </div>
                 </SettingRow>
                 <SettingRow
                     label="GPLv3"
                     hint={t(
-                        '允许使用、修改和分发（含商业用途），无担保；第三方与原生组件遵循各自许可。',
-                        'Use, modify and redistribute, including commercially, with no warranty; third-party and native components keep their own licenses.',
+                        '允许使用、修改和分发（含商业用途），无担保。第三方与原生组件遵循各自许可。',
+                        'Use, modify and redistribute, including commercially, with no warranty. Third-party and native components keep their own licenses.',
                     )}
                 >
                     <AboutLink href="https://www.gnu.org/licenses/gpl-3.0.html" icon={Scale}>

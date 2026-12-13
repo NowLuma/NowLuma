@@ -1,7 +1,7 @@
 {
   "license": "GPL-3.0-only",
   "name": "@nowluma/core",
-  "version": "2.6.1",
+  "version": "2.6.5",
   "description": "Nowluma core - NTQQ packet sniffer with Node.js native addon",
   "private": true,
   "type": "module",
@@ -48,12 +48,16 @@
     "@nowluma/protocol": "workspace:*",
     "@nowluma/proton": "workspace:*",
     "@nowluma/websocket": "workspace:*",
+    "@sentry/node": "11.27.0",
+    "@sentry/profiling-node": "11.27.0",
     "fflate": "^0.8.3",
     "otpauth": "^9.5.1",
+    "posthog-node": "^6.9.0",
     "tar": "^8.1.7"
   },
   "devDependencies": {
     "@hono/node-server": "^2.1.6",
+    "@nowluma/sqlite": "workspace:*",
     "@types/node": "catalog:",
     "cross-env": "^10.1.0",
     "hono": "^4.13.16",
@@ -61,8 +65,7 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plugin-cp": "^6.0.3",
-    "vitest": "4.1.12",
-    "@nowluma/sqlite": "workspace:*"
+    "vitest": "4.1.12"
   },
   "engines": {
     "node": "^24.22.1 || >=26.12.1"

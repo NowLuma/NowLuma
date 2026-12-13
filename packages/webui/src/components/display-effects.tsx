@@ -64,10 +64,7 @@ export function DisplayEffectsControls({
     const off = t('关闭', 'Off');
     return (
         <>
-            <SettingRow
-                label={t('动效', 'Motion')}
-                layout={requireExplicit ? 'auto' : 'inline'}
-            >
+            <SettingRow label={t('动效', 'Motion')} layout={requireExplicit ? 'auto' : 'inline'}>
                 {requireExplicit ? (
                     <Segmented<'on' | 'off' | ''>
                         value={
@@ -102,7 +99,7 @@ export function DisplayEffectsControls({
             <SettingRow
                 label={t('玻璃材质', 'Glass material')}
                 hint={t(
-                    '完整玻璃呈现背景折射，磨砂玻璃渲染更轻。',
+                    '完整玻璃有折射效果。页面卡顿时，试试磨砂玻璃。',
                     'Full glass adds refraction on supported browsers. Frosted glass is lighter.',
                 )}
             >
@@ -171,7 +168,7 @@ function DisplayEffectsPreview() {
                     >
                         <GlassSurface className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-2 text-xs">
                             <Layers aria-hidden="true" className="size-4" />
-                            <span>{t('导航与短操作', 'Navigation and quick actions')}</span>
+                            <span>{t('快捷操作', 'Quick actions')}</span>
                         </GlassSurface>
                     </motion.div>
                 </div>
@@ -292,38 +289,38 @@ export function DisplayEffectsOnboardingStep({ replay }: { replay: boolean }) {
     return (
         <div className="mx-auto flex h-full min-h-0 w-full max-w-xl flex-col">
             <div className="workspace-step-body flex flex-col gap-4">
-            <header>
-                <h2 className="text-balance text-lg font-semibold tracking-tight sm:text-xl">
-                    {t('显示效果', 'Display effects')}
-                </h2>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                    {t(
-                        '之后可在「偏好设置 → 外观」调整。',
-                        'You can adjust these in Settings → Appearance.',
-                    )}
-                </p>
-            </header>
-            {replay && (
-                <p role="status" className="text-xs leading-relaxed text-muted-foreground">
-                    {t(
-                        '正在预览。退出演练后恢复原设置。',
-                        'Previewing. Your settings return when you leave the rehearsal.',
-                    )}
-                </p>
-            )}
-            <div className="divide-y divide-border/60">
-                <DisplayEffectsControls
-                    value={choices}
-                    onChange={choose}
-                    requireExplicit
-                    disabled={submitting}
-                />
-            </div>
-            {error && (
-                <p role="alert" className="text-xs text-destructive">
-                    {displayEffectsError(error, t)}
-                </p>
-            )}
+                <header>
+                    <h2 className="text-balance text-lg font-semibold tracking-tight sm:text-xl">
+                        {t('显示效果', 'Display effects')}
+                    </h2>
+                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                        {t(
+                            '之后可在「偏好设置 → 外观」调整。',
+                            'You can adjust these in Settings → Appearance.',
+                        )}
+                    </p>
+                </header>
+                {replay && (
+                    <p role="status" className="text-xs leading-relaxed text-muted-foreground">
+                        {t(
+                            '正在预览。退出演练后恢复原设置。',
+                            'Previewing. Your settings return when you leave the rehearsal.',
+                        )}
+                    </p>
+                )}
+                <div className="divide-y divide-border/60">
+                    <DisplayEffectsControls
+                        value={choices}
+                        onChange={choose}
+                        requireExplicit
+                        disabled={submitting}
+                    />
+                </div>
+                {error && (
+                    <p role="alert" className="text-xs text-destructive">
+                        {displayEffectsError(error, t)}
+                    </p>
+                )}
             </div>
             <div className="workspace-step-footer workspace-onboarding-actions flex justify-end">
                 <Button
@@ -342,8 +339,8 @@ export function DisplayEffectsOnboardingStep({ replay }: { replay: boolean }) {
                     {submitting
                         ? t('保存中…', 'Saving…')
                         : replay
-                          ? t('应用预览并继续', 'Apply preview and continue')
-                          : t('保存并继续', 'Save and continue')}
+                          ? t('结束预览', 'Finish preview')
+                          : t('保存并进入工作台', 'Save and open dashboard')}
                     <ArrowRight aria-hidden="true" className="size-4" />
                 </Button>
             </div>

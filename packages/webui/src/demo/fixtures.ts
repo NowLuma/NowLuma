@@ -28,84 +28,88 @@ export function demoKernelCatalog(): KernelCatalog {
     return kernelDisplayCatalog();
 }
 
-export const demoActions: DebugActionDoc[] = [
-    {
-        name: 'get_login_info',
-        aliases: [],
-        category: '账号',
-        summary: 'DEMO: Read the simulated account',
-        readOnly: true,
-        returns: '{ user_id, nickname }',
-        params: [],
-    },
-    {
-        name: 'get_friend_list',
-        aliases: [],
-        category: '好友',
-        summary: 'DEMO: Local sample contacts',
-        readOnly: true,
-        params: [],
-    },
-    {
-        name: 'get_group_list',
-        aliases: [],
-        category: '群组',
-        summary: 'DEMO: Local sample groups',
-        readOnly: true,
-        params: [],
-    },
-    {
-        name: 'send_private_msg',
-        aliases: [],
-        category: '消息',
-        summary: 'DEMO: Send a sample direct message',
-        readOnly: false,
-        returns: '{ message_id }',
-        params: [
-            { name: 'user_id', type: 'number', required: true, role: 'user_id' },
-            { name: 'message', type: 'string | MessageSegment[]', required: true },
-        ],
-    },
-    {
-        name: 'get_group_member_list',
-        aliases: [],
-        category: '群组',
-        summary: 'DEMO: Local sample group members',
-        readOnly: true,
-        params: [{ name: 'group_id', type: 'number', required: true, role: 'group_id' }],
-    },
-    ...(['send_group_msg', 'send_group_forward_msg', 'send_private_forward_msg'] as const).map(
-        (name): DebugActionDoc => ({
-            name,
+export function demoActions(t: (zh: string, en: string) => string): DebugActionDoc[] {
+    return [
+        {
+            name: 'get_login_info',
             aliases: [],
-            category: '消息',
-            summary: 'DEMO: Send a sample group or forwarded message',
+            category: t('账号', 'Account'),
+            summary: t('查看当前账号的 QQ 号和昵称', 'Get the current account number and nickname'),
+            readOnly: true,
+            returns: '{ user_id, nickname }',
+            params: [],
+        },
+        {
+            name: 'get_friend_list',
+            aliases: [],
+            category: t('好友', 'Friends'),
+            summary: t('查看好友列表', 'List friends'),
+            readOnly: true,
+            params: [],
+        },
+        {
+            name: 'get_group_list',
+            aliases: [],
+            category: t('群组', 'Groups'),
+            summary: t('查看群列表', 'List groups'),
+            readOnly: true,
+            params: [],
+        },
+        {
+            name: 'send_private_msg',
+            aliases: [],
+            category: t('消息', 'Messages'),
+            summary: t('发送一条私聊消息', 'Send a direct message'),
             readOnly: false,
             returns: '{ message_id }',
             params: [
-                {
-                    name: name.includes('group') ? 'group_id' : 'user_id',
-                    type: 'number',
-                    required: true,
-                    role: name.includes('group') ? 'group_id' : 'user_id',
-                },
-                {
-                    name: name.includes('forward') ? 'messages' : 'message',
-                    type: 'MessageSegment[]',
-                    required: true,
-                },
+                { name: 'user_id', type: 'number', required: true, role: 'user_id' },
+                { name: 'message', type: 'string | MessageSegment[]', required: true },
             ],
-        }),
-    ),
-    {
-        name: 'get_msg',
-        aliases: [],
-        category: '消息',
-        summary: 'DEMO: Read a sample or composed message',
-        readOnly: true,
-        params: [{ name: 'message_id', type: 'number', required: true, role: 'message_id' }],
-    },
-];
+        },
+        {
+            name: 'get_group_member_list',
+            aliases: [],
+            category: t('群组', 'Groups'),
+            summary: t('查看群成员列表', 'List group members'),
+            readOnly: true,
+            params: [{ name: 'group_id', type: 'number', required: true, role: 'group_id' }],
+        },
+        ...(['send_group_msg', 'send_group_forward_msg', 'send_private_forward_msg'] as const).map(
+            (name): DebugActionDoc => ({
+                name,
+                aliases: [],
+                category: t('消息', 'Messages'),
+                summary: name.includes('forward')
+                    ? t('发送合并转发消息', 'Forward a group of messages')
+                    : t('发送一条群消息', 'Send a group message'),
+                readOnly: false,
+                returns: '{ message_id }',
+                params: [
+                    {
+                        name: name.includes('group') ? 'group_id' : 'user_id',
+                        type: 'number',
+                        required: true,
+                        role: name.includes('group') ? 'group_id' : 'user_id',
+                    },
+                    {
+                        name: name.includes('forward') ? 'messages' : 'message',
+                        type: 'MessageSegment[]',
+                        required: true,
+                    },
+                ],
+            }),
+        ),
+        {
+            name: 'get_msg',
+            aliases: [],
+            category: t('消息', 'Messages'),
+            summary: t('按消息 ID 查询内容', 'Look up a message by ID'),
+            readOnly: true,
+            params: [{ name: 'message_id', type: 'number', required: true, role: 'message_id' }],
+        },
+    ];
+}
 
 export function demoProcess(): HookProcessInfo {
     return {
@@ -119,7 +123,7 @@ export function demoProcess(): HookProcessInfo {
         uin: '',
         status: 'available',
         error: '',
-        method: 'DEMO — no native transport',
+        method: 'DEMO',
         account: null,
     };
 }
@@ -127,7 +131,7 @@ export function demoProcess(): HookProcessInfo {
 export function demoUi(): UiConfig {
     return structuredClone({
         version: 1,
-        appearance: DEFAULT_APPEARANCE,
+        appearance: { ...DEFAULT_APPEARANCE, mode: 'system' },
         layout: DEFAULT_LAYOUT,
         pages: DEFAULT_PAGES,
     });
@@ -170,15 +174,15 @@ export function demoSystemSettings(): SystemSettings {
 
 export function demoSystem(): SystemInfo {
     return {
-        hostname: 'DEMO browser memory',
+        hostname: 'DEMO',
         platform: 'linux',
         arch: 'x64',
         archLabel: 'x86-64',
         release: 'DEMO',
-        distro: 'DEMO Linux (simulated)',
+        distro: 'Linux',
         uptime: 3600,
         processUptime: 600,
-        nodeVersion: 'DEMO / no Node runtime',
+        nodeVersion: '24.22.1',
         deployment: {
             mode: 'docker',
             workingDirectory: '/DEMO',
@@ -192,6 +196,7 @@ export function demoSystem(): SystemInfo {
             },
             writable: { config: true, data: true, logs: true, qq: true },
             desktopAvailable: true,
+            canLaunchQq: true,
             vncPort: 0,
             vncUrl: DEMO_DESKTOP_URL,
         },

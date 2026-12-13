@@ -8,7 +8,7 @@ vi.mock('@/components/config/notification-opt-in', () => ({ NotificationOptIn: (
 
 describe('status reply control', () => {
     it.each([
-        ['zh', '启用 #nl 状态命令', '关闭后完全不响应'],
+        ['zh', '启用 #nl 状态命令', '关闭后不再回复'],
         ['en', 'Enable #nl status command', 'When disabled, no reply is sent.'],
     ] as const)(
         'renders the #nl switch with an explicit disabled state (%s)',

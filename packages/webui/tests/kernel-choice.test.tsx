@@ -6,11 +6,7 @@ import {
     NATIVE_KERNEL_LABEL,
     NATIVE_KERNEL_LABEL_EN,
 } from '@nowluma/common/kernel-display';
-import {
-    KernelCatalogPreview,
-    KernelChoiceDialog,
-    KernelChoiceForm,
-} from '../src/components/kernel-choice';
+import { KernelChoiceDialog, KernelChoiceForm } from '../src/components/kernel-choice';
 import { demoKernelCatalog } from '../src/demo/fixtures';
 import { LocaleProvider, translator, useT } from '../src/i18n';
 import type * as I18n from '../src/i18n';
@@ -43,14 +39,6 @@ function formCallbacks(
         );
     };
 
-    const select = (value: 'compat' | 'rewrite') => {
-        const options = elements(render()).find(
-            (element) =>
-                typeof element.type === 'function' && element.type.name === 'KernelOptions',
-        )!;
-        (options.props.onSelect as (value: string) => void)(value);
-    };
-
     const acknowledge = () => {
         const checkbox = elements(render()).find((element) => element.props.type === 'checkbox')!;
         (checkbox.props.onChange as (event: unknown) => void)({ target: { checked: true } });
@@ -62,7 +50,7 @@ function formCallbacks(
         } as unknown as FormEvent);
     const submitButton = () =>
         elements(render()).find((element) => element.props.type === 'submit')!;
-    return { render, select, acknowledge, submit, submitButton, onConfirm, onCancel };
+    return { render, acknowledge, submit, submitButton, onConfirm, onCancel };
 }
 
 describe('KernelChoiceForm', () => {
@@ -71,34 +59,20 @@ describe('KernelChoiceForm', () => {
         expect(demoKernelCatalog().riskVersion).toBe('compat-risk-1');
     });
 
-    it('shows the shared native source name in the compat option, risk text and acknowledgment', () => {
-        const html = renderToStaticMarkup(
-            <KernelChoiceForm uin="10001" catalog={catalog} onConfirm={vi.fn()} />,
-        );
-        expect(NATIVE_KERNEL_LABEL).not.toBe('兼容内核');
-        expect(html).toContain(NATIVE_KERNEL_LABEL);
-        expect(html).toContain(catalog.riskText);
-        expect(html).toContain(`我已阅读并主动确认此账号的${NATIVE_KERNEL_LABEL}使用与法律风险`);
-    });
-
-    it('starts unselected and unchecked, names the real account/risk version and disables rewrite', () => {
+    it('names the only available kernel and requires explicit consent for this account and risk version', () => {
         const onConfirm = vi.fn();
         const html = renderToStaticMarkup(
             <KernelChoiceForm uin="10001" catalog={catalog} onConfirm={onConfirm} />,
         );
-        expect(html).toContain('选择接入内核');
         expect(html).toContain(NATIVE_KERNEL_LABEL);
-        expect(html).toContain('重写内核');
-        expect(html).toContain('暂不可用');
+        expect(html).toContain(catalog.riskText);
+        expect(html).not.toContain('type="radio"');
         expect(html).toContain(`风险说明版本 ${catalog.riskVersion} · 仅对 QQ 10001 生效`);
         expect(html).toContain('不免除依法不可免除的责任');
         expect(html).toContain('不改变 GPL 源码许可');
         expect(html).not.toContain('checked=""');
         expect(html).toMatch(
-            /<input(?=[^>]*type="radio")(?=[^>]*value="rewrite")(?=[^>]*disabled="")[^>]*>/,
-        );
-        expect(html).toMatch(
-            /<input(?=[^>]*type="checkbox")(?=[^>]*aria-describedby=)(?=[^>]*disabled="")[^>]*>/,
+            /<input(?=[^>]*type="checkbox")(?=[^>]*aria-describedby=)(?![^>]*disabled)[^>]*>/,
         );
         expect(html).toMatch(/<button(?=[^>]*type="submit")(?=[^>]*disabled="")[^>]*>/);
         expect(onConfirm).not.toHaveBeenCalled();
@@ -116,8 +90,6 @@ describe('KernelChoiceForm', () => {
             </LocaleProvider>,
         );
         expect(translated).toContain(NATIVE_KERNEL_LABEL_EN);
-        expect(translated).toContain('Rewritten kernel');
-        expect(translated).toContain('has not been verified on this platform and is unavailable');
         expect(translated).toContain('account, data security, and legal risks');
         expect(translated).toContain(
             'does not waive liability that cannot be waived by law or change the GPL license',
@@ -125,10 +97,9 @@ describe('KernelChoiceForm', () => {
         expect(translated).toContain(
             `Risk disclosure version ${catalog.riskVersion} · Applies only to QQ 10001`,
         );
-        expect(translated).toContain('explicitly acknowledge the risks of using');
+        expect(translated).toContain('I understand the risks of connecting this account');
         expect(translated).toContain('Cancel');
         expect(translated).not.toContain('checked=""');
-        expect(translated).toMatch(/<input(?=[^>]*value="rewrite")(?=[^>]*disabled="")[^>]*>/);
 
         const customCatalog = {
             ...catalog,
@@ -136,6 +107,7 @@ describe('KernelChoiceForm', () => {
                 ...option,
                 label: '服务端标签',
                 reason: '服务端原因',
+                available: false,
             })),
             riskText: '服务器风险披露',
         };
@@ -150,12 +122,10 @@ describe('KernelChoiceForm', () => {
         expect(original).not.toContain('account, data security, and legal risks');
     });
 
-    it('needs both an explicit compat selection and a new active acknowledgment before one exact save', async () => {
+    it('needs a fresh acknowledgment before one exact save', async () => {
         const form = formCallbacks();
         form.submit();
-        form.select('rewrite');
-        expect(form.submitButton().props.disabled).toBe(true);
-        form.select('compat');
+        expect(form.onConfirm).not.toHaveBeenCalled();
         expect(form.submitButton().props.disabled).toBe(true);
         form.acknowledge();
         locale.language = 'en';
@@ -179,7 +149,6 @@ describe('KernelChoiceForm', () => {
         (cancel.props.onClick as () => void)();
         expect(form.onCancel).toHaveBeenCalledTimes(1);
         expect(form.onConfirm).not.toHaveBeenCalled();
-        form.select('compat');
         form.acknowledge();
         form.submit();
         await vi.waitFor(() =>
@@ -218,7 +187,6 @@ describe('KernelChoiceForm', () => {
             ),
             onStop,
         );
-        form.select('compat');
         form.acknowledge();
         form.submit();
         const controls = elements(form.render());
@@ -235,7 +203,6 @@ describe('KernelChoiceForm', () => {
 
     it('another account form never inherits the previous acknowledgment', () => {
         const form = formCallbacks();
-        form.select('compat');
         form.acknowledge();
         expect(form.submitButton().props.disabled).toBe(false);
         vi.restoreAllMocks();
@@ -247,11 +214,17 @@ describe('KernelChoiceForm', () => {
         expect(html).toMatch(/<button(?=[^>]*type="submit")(?=[^>]*disabled="")[^>]*>/);
     });
 
-    it('an accountless catalog preview has no acknowledgment or selectable input', () => {
-        const html = renderToStaticMarkup(<KernelCatalogPreview catalog={catalog} />);
-        expect(html.match(/type="radio"/g)).toHaveLength(2);
-        expect(html.match(/disabled=""/g)).toHaveLength(2);
-        expect(html).not.toContain('type="checkbox"');
+    it('blocks connection when the compatible kernel is unavailable', () => {
+        const unavailable = {
+            ...catalog,
+            options: catalog.options.filter((option) => option.id !== 'compat'),
+        };
+        const html = renderToStaticMarkup(
+            <KernelChoiceForm uin="10001" catalog={unavailable} onConfirm={vi.fn()} />,
+        );
+        expect(html).toContain('当前没有可用内核');
+        expect(html).toMatch(/<input(?=[^>]*type="checkbox")(?=[^>]*disabled="")[^>]*>/);
+        expect(html).toMatch(/<button(?=[^>]*type="submit")(?=[^>]*disabled="")[^>]*>/);
     });
 });
 
@@ -295,9 +268,9 @@ describe('KernelChoiceDialog', () => {
             }),
         );
         expect(tree.props.open).toBe(true);
-        expect(tree.props.title).toBe('选择接入内核');
+        expect(tree.props.title).toBe('确认接入账号');
         expect(tree.props.description).toContain('10001');
-        expect(tree.props.closeLabel).toBe('取消内核选择');
+        expect(tree.props.closeLabel).toBe('取消接入');
         expect(tree.props.closeOnEscape).toBe(true);
         expect(tree.props.closeOnBackdrop).toBe(true);
         tree.props.onClose();

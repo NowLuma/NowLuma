@@ -267,8 +267,8 @@ export function ConfigPage() {
                     <div role="alert" className="cp-inline-notice text-destructive">
                         {resources.qqList.error}
                         {t(
-                            '；当前显示上次成功读取的账号列表。',
-                            '; showing the last account list that loaded successfully.',
+                            '。当前显示上次成功读取的账号列表。',
+                            ' Showing the last account list that loaded successfully.',
                         )}
                     </div>
                 )}
@@ -666,7 +666,7 @@ function NetworkTabView({
             await runAction(
                 {
                     title: t('正在复制连接地址', 'Copying connection URL'),
-                    successTitle: t('地址已复制（不含令牌）', 'URL copied (without token)'),
+                    successTitle: t('地址已复制', 'URL copied'),
                     errorTitle: t('复制失败', 'Copy failed'),
                 },
                 async () => {
@@ -716,7 +716,7 @@ function NetworkTabView({
         return (
             <div className="cp-empty-state ui-glass-raised text-muted-foreground">
                 <p className="text-sm">
-                    {t(`还没有${tab.title(t)}连接`, `No ${tab.title(t)} connections yet`)}
+                    {t(`还没有配置${tab.title(t)}`, `No ${tab.title(t)} connections yet`)}
                 </p>
                 <Button variant="glass" size="sm" onClick={onCreateClick} disabled={busy}>
                     <Plus className="size-3.5" /> {t('添加连接', 'Add connection')}
@@ -730,8 +730,8 @@ function NetworkTabView({
             <p className="text-xs text-muted-foreground">
                 {tab.description(t)} ·{' '}
                 {t(
-                    '复制地址不含令牌，请在机器人程序中单独填写。',
-                    'Copied URLs do not include access tokens. Enter the token separately in your bot.',
+                    '复制地址会省略访问令牌，请在机器人程序中单独填写。',
+                    'Copied URLs omit the access token. Enter the token separately in your bot.',
                 )}
             </p>
             {copyError && (

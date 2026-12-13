@@ -385,7 +385,7 @@ function LoginShell({
                     <div className="workspace-auth-artwork">
                         <LineField animated={!reduce && !lowCost && !managedBy} />
                         <div className="workspace-auth-artwork-caption">
-                            <span>{t('Nowluma 控制台', 'Nowluma console')}</span>
+                            <span>{APP_NAME}</span>
                             <span aria-hidden="true" className="workspace-line-key">
                                 <i />
                                 <i />
@@ -399,7 +399,7 @@ function LoginShell({
                             {t('QQ 连接控制台', 'QQ connection console')}
                         </p>
                         <p className="workspace-auth-statement">
-                            {t('查看运行状态与连接', 'Monitor activity and connections')}
+                            {t('QQ 运行状态与连接', 'QQ activity and connections')}
                         </p>
                     </div>
                 </aside>

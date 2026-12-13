@@ -15,8 +15,8 @@ export const TUTORIAL_SECTION_ANCHORS: Readonly<
     Record<TutorialId, Readonly<Record<string, TutorialSectionAnchors>>>
 > = {
     index: {
-        boundary: { zh: '阅读路线', en: 'reading-paths' },
-        overview: { zh: '阅读路线', en: 'reading-paths' },
+        boundary: { zh: 'start', en: 'start' },
+        overview: { zh: '约定', en: 'conventions' },
         process: { zh: '章节', en: 'chapters' },
     },
     introduction: {
@@ -54,6 +54,13 @@ export const TUTORIAL_SECTION_ANCHORS: Readonly<
         online: { zh: '保存选择不等于接入', en: 'saving-is-not-attaching' },
         stop: { zh: '卸载', en: 'unload' },
     },
+    'multi-qq': {
+        launch: { zh: 'launch', en: 'launch' },
+        scan: { zh: 'sign-in', en: 'sign-in' },
+        select: { zh: 'connect', en: 'connect' },
+        connect: { zh: 'connect', en: 'connect' },
+        manage: { zh: 'manage', en: 'manage' },
+    },
     'onebot-config': {
         account: { zh: '页面结构', en: 'layout' },
         http: { zh: '四个连接页签', en: 'four-transports' },
@@ -89,7 +96,8 @@ export const TUTORIAL_SECTION_ANCHORS: Readonly<
         storage: { zh: '数据放在哪里', en: 'locations' },
         retention: { zh: '清理', en: 'cleanup' },
         cleanup: { zh: '清理', en: 'cleanup' },
-        backup: { zh: '备份', en: 'backup' },
+        backup: { zh: '导出配置', en: 'export-settings' },
+        update: { zh: '升级', en: 'upgrade' },
     },
     troubleshooting: {
         offline: { zh: 'qq-会话与账号内核', en: 'qq-sessions-and-account-kernel' },

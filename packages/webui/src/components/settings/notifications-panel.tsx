@@ -256,8 +256,8 @@ export function NotificationsPanel() {
                     <SettingRow
                         label={t('下线等待', 'Offline delay')}
                         hint={t(
-                            '下线超过此时长才通知；恢复时再通知。0 表示立即通知。',
-                            'Notify only after being offline this long; notify again on recovery. 0 means notify immediately.',
+                            '下线超过此时长后通知，恢复时再通知。0 表示立即通知。',
+                            'Notify after the account has been offline this long, then again on recovery. 0 notifies immediately.',
                         )}
                     >
                         <div className="flex items-center gap-2">

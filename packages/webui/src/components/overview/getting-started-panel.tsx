@@ -29,6 +29,7 @@ import { DesktopButton } from '@/components/desktop-button';
 import { useAppState } from '@/contexts/AppStateContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useT } from '@/i18n';
+import type { AccountConnections } from '@/types';
 
 export function GettingStartedPanel() {
     const t = useT();
@@ -51,7 +52,9 @@ export function GettingStartedPanel() {
     // 面板自己选定的 PID。不放进全局状态：这是引导过程里的临时选择。
     const [selectedPid, setSelectedPid] = useState<number | null>(null);
     const [picking, setPicking] = useState(false);
-    const [details, setDetails] = useState<Pick<StepView, 'id' | 'done' | 'error'> | null>(null);
+    const [details, setDetails] = useState<
+        (Pick<StepView, 'id' | 'done' | 'error'> & { account?: AccountConnections }) | null
+    >(null);
 
     const target = useMemo(
         () => pickTargetProcess(processList, selectedPid, selectedUin).target,
@@ -120,7 +123,14 @@ export function GettingStartedPanel() {
                 return;
 
             case 'details':
-                setDetails({ id: step.id, done: step.done, error: step.error });
+                setDetails({
+                    id: step.id,
+                    done: step.done,
+                    error: step.error,
+                    account: step.done
+                        ? connections.find(({ uin }) => uin === target?.uin)
+                        : undefined,
+                });
                 return;
 
             case 'open-config':
@@ -172,7 +182,7 @@ export function GettingStartedPanel() {
     return (
         <>
             <motion.section
-                aria-label={t('连接工作流', 'Connection workflow')}
+                aria-label={t('连接状态', 'Connection status')}
                 initial={off ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={transition}
@@ -187,7 +197,7 @@ export function GettingStartedPanel() {
                     {[
                         ['session', t('QQ 会话', 'QQ session')],
                         ['connection', t('机器人连接', 'Bot connection')],
-                        ['results', t('查看结果', 'View results')],
+                        ['results', t('运行记录', 'Logs')],
                     ].map(([id, label], index) => (
                         <li
                             key={id}
@@ -236,7 +246,7 @@ export function GettingStartedPanel() {
                                         ? confirmed
                                             ? t('已登录', 'Signed in')
                                             : t('待确认', 'Unconfirmed')
-                                        : t('从会话开始', 'Start with a session')}
+                                        : t('请选择 QQ 账号', 'Choose a QQ account')}
                                     {target && (
                                         <span className="font-mono">
                                             {' '}
@@ -314,7 +324,7 @@ export function GettingStartedPanel() {
                                 <Button size="sm" asChild>
                                     <Link to="/logs">
                                         <ScrollText className="size-4" />
-                                        {t('查看结果', 'View results')}
+                                        {t('运行记录', 'Logs')}
                                     </Link>
                                 </Button>
                             )}
@@ -362,7 +372,10 @@ export function GettingStartedPanel() {
                 open={picking}
                 onClose={() => setPicking(false)}
                 title={t('选择 QQ 会话', 'Select a QQ session')}
-                description={t('只操作你选中的会话。', 'Actions affect only the selected session.')}
+                description={t(
+                    '选择要在工作台查看的 QQ。',
+                    'Choose the QQ account to show on the dashboard.',
+                )}
                 closeLabel={t('关闭会话选择', 'Close session picker')}
                 className="workspace-modal"
             >
@@ -408,19 +421,41 @@ export function GettingStartedPanel() {
                 onClose={() => setDetails(null)}
                 title={
                     details?.done
-                        ? t('连接说明', 'Connection details')
+                        ? t('连接详情', 'Connection details')
                         : t('检查原因', 'Check the error')
                 }
                 description={details ? stepTitle(details.id, t) : undefined}
-                closeLabel={t('关闭连接说明', 'Close connection details')}
+                closeLabel={t('关闭连接详情', 'Close connection details')}
                 className="workspace-modal"
             >
                 {details?.done ? (
                     <div className="flex flex-col gap-3 text-sm leading-relaxed text-muted-foreground">
+                        {details.account && (
+                            <div>
+                                <h3 className="font-medium text-foreground">
+                                    QQ {details.account.uin}
+                                </h3>
+                                <dl className="divide-y">
+                                    {details.account.adapters.map((adapter, index) => (
+                                        <div
+                                            key={index}
+                                            className="flex flex-wrap items-center justify-between gap-2 py-2"
+                                        >
+                                            <dt className="break-all">{adapter.name}</dt>
+                                            <dd className="break-all">
+                                                {adapter.status === 'disabled'
+                                                    ? t('已停用', 'Disabled')
+                                                    : adapter.detail || t('已就绪', 'Ready')}
+                                            </dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                            </div>
+                        )}
                         <p>
                             {t(
-                                '端点已在监听或连上。消息与回复请在运行记录中核对；回复逻辑由你的机器人程序负责。',
-                                'The endpoint is listening or connected. Check messages and replies in the runtime logs; your bot handles replies.',
+                                '在「机器人连接」查看地址和端口。收不到回复时，先检查机器人程序是否在运行，再核对两端的访问令牌。',
+                                'Find the address and port in Bot connections. If replies are missing, check that the bot is running and that the access tokens match.',
                             )}
                         </p>
                     </div>
@@ -431,8 +466,8 @@ export function GettingStartedPanel() {
                     >
                         {details?.error ||
                             t(
-                                '没有更多信息，请查看「运行记录」。',
-                                'No further details. Check the runtime logs.',
+                                '打开「运行记录」查看最近的错误。',
+                                'Open Logs to see recent errors.',
                             )}
                     </p>
                 )}

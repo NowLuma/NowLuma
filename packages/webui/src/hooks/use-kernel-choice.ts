@@ -21,26 +21,23 @@ export interface PendingKernelChoice {
     cancel(): void;
 }
 
-const ACCOUNT_REQUIRED = '尚未识别当前 QQ 账号，请先在 QQ 登录后再选择接入内核';
-const ACCOUNT_CHANGED = 'QQ 账号或进程已变化，请为当前账号重新选择接入内核';
-const CHOICE_PENDING = '请先完成或取消当前账号的内核选择';
+const ACCOUNT_REQUIRED = '尚未识别当前 QQ 账号，请登录 QQ 后重试';
+const ACCOUNT_CHANGED = 'QQ 账号或进程已变化，请重新确认当前账号';
+const CHOICE_PENDING = '请先确认或取消当前账号的接入';
 const DISCLOSURE_REQUIRED = '请主动确认当前版本的兼容内核风险';
 const CHOICE_NOT_APPLIED = '当前账号的内核选择未生效，请重新确认';
 
 export function kernelErrorMessage(message: string, t: Translate): string {
     switch (message) {
         case ACCOUNT_REQUIRED:
-            return t(
-                message,
-                'No QQ account detected. Sign in to QQ before choosing a connection kernel.',
-            );
+            return t(message, 'No QQ account detected. Sign in to QQ and try again.');
         case ACCOUNT_CHANGED:
             return t(
                 message,
-                'The QQ account or process changed. Choose a connection kernel again for the current account.',
+                'The QQ account or process changed. Confirm the current account again.',
             );
         case CHOICE_PENDING:
-            return t(message, 'Finish or cancel this account’s pending kernel choice first.');
+            return t(message, 'Confirm or cancel the current connection first.');
         case DISCLOSURE_REQUIRED:
             return t(
                 message,
@@ -85,11 +82,11 @@ export function kernelErrorMessage(message: string, t: Translate): string {
 
 export function kernelSaveFeedback(uin: string, t: Translate) {
     return {
-        title: t('正在保存内核选择', 'Saving kernel choice'),
+        title: t('正在确认账号', 'Confirming account'),
         detail: `QQ ${uin}`,
-        successTitle: t('内核选择已保存', 'Kernel choice saved'),
+        successTitle: t('账号已确认', 'Account confirmed'),
         successDetail: t(`仅对 QQ ${uin} 生效`, `Applies only to QQ ${uin}`),
-        errorTitle: t('内核选择保存失败', 'Could not save the kernel choice'),
+        errorTitle: t('账号确认失败', 'Could not confirm the account'),
         errorDetail: (error: unknown) => kernelErrorMessage(actionErrorMessage(error), t),
     };
 }

@@ -4,12 +4,12 @@ export const DEMO_JOURNEY = [
         title: { zh: '首次设置', en: 'First-run setup' },
         route: '/',
         control: {
-            zh: '访问密码 → 使用与隐私 → 新密码 → 显示效果 → 选择接入内核',
-            en: 'Access password → Usage and privacy → New password → Display effects → Choose a connection kernel',
+            zh: '访问密码 → 使用与隐私 → 新密码 → 显示效果',
+            en: 'Access password → Usage and privacy → New password → Display effects',
         },
         description: {
-            zh: '用示例密码登录，依次阅读说明、设置新密码和选择显示效果。查看内核选项后，点「继续」。',
-            en: 'Sign in with the sample password, read the notices, set a new password, and choose display effects. Review the kernel options, then choose Continue.',
+            zh: '用示例密码登录，阅读说明、设置新密码，选好显示效果后保存并进入工作台。',
+            en: 'Sign in with the sample password, read the notices, set a new password and save your display preferences to open the dashboard.',
         },
     },
     {
@@ -18,21 +18,21 @@ export const DEMO_JOURNEY = [
         route: '/processes',
         control: { zh: '打开 QQ 桌面 → 模拟扫码', en: 'Open QQ desktop → Simulate scan' },
         description: {
-            zh: '点「打开 QQ 桌面」，再点「模拟扫码」。在「QQ 会话」查看示例账号 10001。',
-            en: 'Choose Open QQ desktop, then Simulate scan. Find sample account 10001 in QQ sessions.',
+            zh: '点「打开 QQ 桌面」，再点「模拟扫码」。在「QQ 会话」查看账号 10001。添加第二个账号时，点「新开 QQ」。',
+            en: 'Choose Open QQ desktop, then Simulate scan. Find account 10001 in QQ sessions. Choose Open another QQ to add a second account.',
         },
     },
     {
         id: 'gate',
-        title: { zh: '选择账号内核', en: 'Account kernel' },
+        title: { zh: '确认接入账号', en: 'Confirm account connection' },
         route: '/processes',
         control: {
-            zh: '加载 → 选择接入内核 → 勾选风险确认 → 确认并接入',
-            en: 'Load → Choose attachment kernel → Acknowledge risks → Confirm and attach',
+            zh: '加载 → 核对账号 → 勾选风险确认 → 确认并接入',
+            en: 'Load → Check account → Acknowledge risks → Confirm and connect',
         },
         description: {
-            zh: '在 PID 4242 的详情中点「加载」，选择兼容内核并确认风险，然后点「确认并接入」。卸载后，点「加载」可重新接入。',
-            en: 'Choose Load for PID 4242, select the compatible kernel, acknowledge the risks, and choose Confirm and attach. To reconnect after unloading, choose Load.',
+            zh: '在 PID 4242 的详情中点「加载」，核对账号并确认风险，然后点「确认并接入」。卸载后，点「加载」可重新接入。',
+            en: 'Choose Load for PID 4242, check the account, acknowledge the risks, and choose Confirm and connect. To reconnect after unloading, choose Load.',
         },
     },
     {

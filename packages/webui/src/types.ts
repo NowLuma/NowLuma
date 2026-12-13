@@ -1,4 +1,4 @@
-export const APP_NAME = 'Nowluma';
+export const APP_NAME = 'NowLuma';
 // Injected at build time by Vite from the monorepo root package.json.
 export { APP_VERSION } from '@nowluma/common/version';
 import type { UpdateSourceConfig } from '@nowluma/common/update-source';
@@ -21,7 +21,8 @@ export interface UpdateSourceSaveResult {
 }
 
 export type UpdateStatus = { current: string } & (
-    | { phase: 'unavailable' | 'error'; message: string }
+    | { phase: 'unavailable'; message: string; deployment?: 'docker' }
+    | { phase: 'error'; message: string }
     | { phase: 'idle' }
     | { phase: 'downloading' | 'ready' | 'restarting'; version: string }
 );
@@ -171,7 +172,7 @@ export interface OneBotConfig {
 }
 
 // ─── Global deployment settings (config/nowluma.json) ──────────────────────
-// All-accounts Nowluma knobs that aren't per-UIN: rkey fallback servers and
+// All-accounts NowLuma knobs that aren't per-UIN: rkey fallback servers and
 // the music-card signing endpoint. Mirrors @nowluma/onebot/global-config.
 export interface RKeyConfig {
     fallbackServers: string[];
@@ -253,7 +254,7 @@ export interface SystemSettingsResponse {
     restartRequiredToApply: boolean;
 }
 
-// Storage management under Settings → Nowluma → 存储管理.
+// Storage management under Settings → NowLuma → 存储管理.
 export type LogStorageState = 'disabled' | 'healthy' | 'warning' | 'degraded';
 export interface LogStorageStatus {
     state: LogStorageState;

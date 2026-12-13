@@ -65,17 +65,19 @@ while (pending.length > 0) {
   if (!directory) continue;
 
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
     const absolute = path.join(directory, entry.name);
-    if (/nowluma/i.test(entry.name)) {
+    if (entry.isDirectory()) {
+      if (/nowluma/i.test(entry.name)) forbidden.push(path.relative(root, absolute));
+      pending.push(absolute);
+    } else if (entry.name.endsWith('.map')) {
+      // Hidden source maps are upload inputs only, including nested WebUI chunks.
       forbidden.push(path.relative(root, absolute));
     }
-    pending.push(absolute);
   }
 }
 
 if (forbidden.length > 0) {
-  throw new Error(`release contains forbidden directory names:\n${forbidden.join('\n')}`);
+  throw new Error(`release contains forbidden paths:\n${forbidden.join('\n')}`);
 }
 
 console.log(`Release layout verified: ${root}`);

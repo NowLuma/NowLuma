@@ -2,7 +2,7 @@
   "license": "GPL-3.0-only",
   "name": "webui",
   "private": true,
-  "version": "2.6.1",
+  "version": "2.6.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -21,6 +21,7 @@
     "@radix-ui/react-slot": "^1.1.3",
     "@radix-ui/react-tooltip": "^1.1.9",
     "@nowluma/common": "workspace:*",
+    "@sentry/react": "11.27.0",
     "@tanstack/react-router": "^1.169.2",
     "@tanstack/react-virtual": "^3.14.5",
     "class-variance-authority": "^0.7.1",

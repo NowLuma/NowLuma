@@ -70,7 +70,9 @@ export function demoLinkTarget(
 }
 
 // Install before importing App: production contexts also access storage/fetch directly.
-export function installDemoIsolation(options: TutorialOptions = parseTutorialOptions(new URL(window.location.href).search)) {
+export function installDemoIsolation(
+    options: TutorialOptions = parseTutorialOptions(new URL(window.location.href).search),
+) {
     const local = memoryStorage();
     const session = memoryStorage();
     session.setItem('nowluma_safe_mode', '1');
@@ -94,12 +96,17 @@ export function installDemoIsolation(options: TutorialOptions = parseTutorialOpt
     window.EventSource = blockedTransport as unknown as typeof EventSource;
     navigator.sendBeacon = () => false;
 
-    const openDesktop = () => window.dispatchEvent(new Event('nowluma-demo-desktop'));
+    const openDesktop = (href: string) => {
+        const { hash } = new URL(href, window.location.href);
+        const match = /^#qq=([1-9]\d*)$/.exec(hash);
+        const detail = match ? Number(match[1]) : undefined;
+        window.dispatchEvent(new CustomEvent('nowluma-demo-desktop', { detail }));
+    };
     const blockedLink = () => window.dispatchEvent(new Event('nowluma-demo-blocked-link'));
 
     window.open = (url) => {
         if (url && demoLinkTarget(String(url), window.location.href) === 'desktop') {
-            openDesktop();
+            openDesktop(String(url));
         } else {
             blockedLink();
         }
@@ -121,7 +128,9 @@ export function installDemoIsolation(options: TutorialOptions = parseTutorialOpt
             if (target === 'desktop' || target === null) {
                 event.preventDefault();
                 event.stopPropagation();
-                (target === 'desktop' ? openDesktop : blockedLink)();
+                const anchor = event.target instanceof Element ? event.target.closest('a') : null;
+                if (target === 'desktop' && anchor) openDesktop(anchor.href);
+                else blockedLink();
             }
         },
         true,
@@ -186,7 +195,21 @@ export function installDemoIsolation(options: TutorialOptions = parseTutorialOpt
     let hash = DEMO_ROUTES.includes(route) ? `#${route}` : '';
     if (route === '/settings') {
         const tab = new URLSearchParams(url.hash.split('?')[1] ?? '').get('tab');
-        if (tab && ['appearance', 'data', 'account', 'globalConfig', 'storage', 'notifications', 'system', 'advanced', 'developer', 'about'].includes(tab)) {
+        if (
+            tab &&
+            [
+                'appearance',
+                'data',
+                'account',
+                'globalConfig',
+                'storage',
+                'notifications',
+                'system',
+                'advanced',
+                'developer',
+                'about',
+            ].includes(tab)
+        ) {
             hash += `?tab=${tab}`;
         }
     }

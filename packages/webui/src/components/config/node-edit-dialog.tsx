@@ -237,8 +237,8 @@ export function NodeEditDialog<K extends NetworkKind>(props: NodeEditDialogProps
                             placeholder={
                                 isInboundServer
                                     ? t(
-                                          '留空则关闭鉴权（监听本机或从本机打开页面时可保存）',
-                                          'Leave blank to disable authentication (allowed for a local listener or when viewing locally)',
+                                          '留空会关闭鉴权（监听本机或本机访问时可以保存）',
+                                          'Leave blank to disable authentication (allowed for a local listener or local access)',
                                       )
                                     : t(
                                           '按对端要求填写',
@@ -265,8 +265,8 @@ export function NodeEditDialog<K extends NetworkKind>(props: NodeEditDialogProps
                             <SettingRow
                                 label={t('启用 WebSocket', 'Enable WebSocket')}
                                 desc={t(
-                                    '复用当前 HTTP 端口和授权 Token 接收 WebSocket 连接',
-                                    'Accept WebSocket connections on the same HTTP port with the same access token.',
+                                    '在当前 HTTP 端口上接收 WebSocket 连接，沿用同一个授权 Token',
+                                    'Accept WebSocket connections on the current HTTP port with the same access token.',
                                 )}
                             >
                                 <ToggleSwitch
@@ -285,8 +285,8 @@ export function NodeEditDialog<K extends NetworkKind>(props: NodeEditDialogProps
                             <SettingRow
                                 label={t('启用 SSE', 'Enable SSE')}
                                 desc={t(
-                                    '通过当前 HTTP 路径下的 /_events 持续推送事件，支持短暂断线重放',
-                                    'Stream events at /_events under the current HTTP path and replay events after brief disconnects.',
+                                    '在当前 HTTP 路径的 /_events 推送事件，短暂断线后可以重放',
+                                    'Stream events at /_events under the current HTTP path and replay them after a brief disconnect.',
                                 )}
                             >
                                 <ToggleSwitch
@@ -300,7 +300,7 @@ export function NodeEditDialog<K extends NetworkKind>(props: NodeEditDialogProps
                         <SettingRow
                             label={t('消息格式', 'Message format')}
                             desc={t(
-                                '数组为标准 OneBot 段，CQ 码为兼容字符串',
+                                '数组使用标准 OneBot 段。CQ 码使用兼容字符串',
                                 'Arrays use standard OneBot segments. CQ codes use the legacy string format.',
                             )}
                         >
@@ -322,8 +322,8 @@ export function NodeEditDialog<K extends NetworkKind>(props: NodeEditDialogProps
                             <SettingRow
                                 label={t('角色', 'Role')}
                                 desc={t(
-                                    'Universal 收发合一，Event / Api 分离',
-                                    'Universal handles both events and API calls. Event and Api separate them.',
+                                    'Universal 同时处理事件和调用。Event 与 Api 分别处理',
+                                    'Universal handles events and API calls together. Event and Api handle them separately.',
                                 )}
                             >
                                 <DropdownSelect
@@ -548,8 +548,8 @@ function maxPayloadField(
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
                 {t(
-                    '入站 WebSocket 单帧上限，留空即默认 100 MiB（104857600），有效范围 1024 – 2147483648。44.1 kHz 立体声 PCM 语音约 445 秒（7:26）就会触顶并断开连接；超长音频应由上游改发 URL/文件或压缩为 SILK，调大上限会按帧大小增加内存占用。',
-                    'Maximum inbound WebSocket frame size. Leave blank for 100 MiB (104857600 bytes). Valid range: 1024–2147483648 bytes. At the default limit, about 445 seconds (7:26) of 44.1 kHz stereo PCM audio fills a frame and disconnects the socket. For longer audio, send a URL or file reference, or compress it as SILK. Larger limits allow higher memory usage.',
+                    '入站 WebSocket 单帧上限。留空时为 100 MiB（104857600），可填范围 1024–2147483648。默认上限下，44.1 kHz 立体声 PCM 语音约 445 秒（7:26）会填满一帧并断开连接。更长的音频请改用 URL、文件或 SILK 压缩。上限越高，占用的内存越多。',
+                    'Maximum inbound WebSocket frame size. Leave blank for 100 MiB (104857600 bytes). The valid range is 1024–2147483648. At the default limit, about 445 seconds (7:26) of 44.1 kHz stereo PCM audio fills a frame and disconnects the socket. Send longer audio as a URL or file, or compress it as SILK. Higher limits use more memory.',
                 )}
             </p>
         </div>

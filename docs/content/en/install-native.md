@@ -1,33 +1,33 @@
 ---
 title: Native install
-description: Install Linux Lite, start the self-contained Windows launcher, or run Nowluma from source.
+description: Install Linux Lite, start the self-contained Windows launcher, or run NowLuma from source.
 tutorial: install-native
 ---
 
 # Native install
 
-Linux Lite installs entirely from a terminal with no browser or manual download. Windows uses the single-file EXE from the release page, checked against `SHA256SUMS`.
+If you already use QQ on this computer, choose the [Windows launcher](#windows) or [Linux Lite terminal installation](#linux-lite). For an isolated Linux QQ desktop, see [Docker install](install-docker.md).
 
 ![Console login page used after native startup](/images/tutorials/login.png)
 
-Use a native install to run Nowluma and QQ in your desktop environment. For an isolated Linux QQ desktop, see [Docker install](install-docker.md).
+_Figure: console login page after a native start._
 
 ## Linux Lite
 
-The release is `Nowluma-v<version>-linux-x64-lite.tar.gz`. After extraction the directory should contain `launcher.sh`, `index.mjs`, `release.json` and, when provided, a bundled Node.
+The release is `Nowluma-v<version>-linux-x64-lite.tar.gz`. After extraction the directory contains `launcher.sh`, `index.mjs`, `release.json` and, when provided, a bundled Node.
 
 Requirements:
 
 - Linux x64.
-- Node.js `24.22.1` (24.x) or `>=26.12.1`; a bundled Node is preferred.
+- Node.js `24.22.1` (24.x) or `>=26.12.1`. A bundled Node takes priority.
 - A working desktop QQ installation.
 
-Terminal install: download, verify and extract in a fresh empty directory so existing installation data is not overwritten.
+Install from a terminal. The block creates `$HOME/Nowluma-2.6.5`, downloads the release and checksums, verifies the archive, extracts it and starts the launcher:
 
 ```bash
 (
   set -euo pipefail
-  version=2.6.1
+  version=2.6.5
   archive="Nowluma-v$version-linux-x64-lite.tar.gz"
   base="https://github.com/NowLuma/NowLuma/releases/download/v$version"
   mkdir -m 700 -- "$HOME/Nowluma-$version"
@@ -40,10 +40,10 @@ Terminal install: download, verify and extract in a fresh empty directory so exi
 )
 ```
 
-- If verification fails, do not extract or run it; download again. Systems without `sha256sum` can use `shasum -a 256 -c`.
+- If verification fails, do not extract or run the archive. Download it again. Systems without `sha256sum` can use `shasum -a 256 -c`.
 - Check mirrored downloads against `SHA256SUMS` from the official GitHub release.
-- Do not extract over an existing installation in place. To upgrade, stop the old instance first, then copy `config/`, `data/` and `logs/` into the new directory; QQ keeps its own data in its user directory.
-- The launcher can also use an executable `node` in the same directory; the Node baseline for a full release is defined by `check-node-version.cjs`.
+- To upgrade, stop the old instance first, then copy `config/`, `data/` and `logs/` into the new directory. QQ keeps its data in its own user directory. Do not extract over an existing installation in place.
+- The launcher can also use an executable `node` in the same directory. The Node baseline for a full release is defined by `check-node-version.cjs`.
 
 Install from a source checkout into a release directory:
 
@@ -51,23 +51,25 @@ Install from a source checkout into a release directory:
 bash deploy/install.sh --native --directory /path/to/release
 ```
 
-Run this command from the source checkout: the Lite archive does not include `deploy/install.sh`.
+Run this command from the source checkout. The Lite archive does not include `deploy/install.sh`.
 
-Program data is under `config/`, `data/` and `logs/` in the release or working directory. QQ keeps its own data in its user directory; do not move or delete it during upgrades. See [Data, backup and updates](data-backup.md).
+Program data lives under `config/`, `data/` and `logs/` in the release or working directory. QQ keeps its own data in its user directory, so leave it in place during upgrades. See [Data, backup and updates](data-backup.md).
 
 ## Windows
 
-Windows x64 uses a self-contained `Nowluma.exe`:
+Windows x64 ships as a self-contained `Nowluma.exe`:
 
-- Bundles Node 24 and the .NET self-contained runtime; Docker, Node and .NET are not required.
-- Extracts to `%LOCALAPPDATA%\Nowluma` and opens the console in your browser.
-- The launcher can use the local environment or an existing Linux Docker engine for an isolated desktop; it does not install a VM. Windows-native consoles have no `打开 QQ 桌面` entry; a connected Linux server determines its own desktop capability.
-- The launcher is **unsigned** and may trigger SmartScreen. Verify the release checksum before opening it.
-- Closing the window may end the process early; use Ctrl+C in the console for a clean stop. QQ data and settings are not deleted.
+- It bundles Node 24 and the .NET self-contained runtime, so Docker, Node and .NET are not required.
+- Double-clicking extracts it to `%LOCALAPPDATA%\Nowluma` and opens the console in your browser.
+- For a local installation, open QQ on the Windows desktop. To sign in from a browser, select an existing Linux Docker engine for an isolated desktop.
+- The launcher is unsigned and may trigger SmartScreen. Verify the release checksum before opening it.
+- Closing the window may end the process early. Press Ctrl+C in the console for a clean stop. QQ data and settings stay in place.
 
-After starting, follow [First run](first-run.md), then [attach your account](#first-attach). Native attach, sign-in and long sessions on Windows still need real-account validation.
+Follow [First run](first-run.md), then [connect your account](#first-attach).
 
 ## Running from source
+
+For development or troubleshooting, start from the source checkout:
 
 ```bash
 pnpm install --frozen-lockfile
@@ -77,23 +79,23 @@ pnpm start
 
 The workspace pins Node `24.22.1` and pnpm `11.25.0`. Do not bypass the version check with an older Node.
 
-For development commands and real-account testing, see [Local validation](developing.md#local-validation).
+For development commands and testing with an actual account, see [Local validation](developing.md#local-validation).
 
 ## First attach
 
-1. Open and log in to desktop QQ.
-2. Open the console and `QQ 会话`.
-3. Press `刷新`, select the process, press `加载`.
-4. On the first attach for that account, confirm the risk in `选择接入内核`; submit stays disabled until checked.
-5. Once `已在线`, add an endpoint in `机器人连接`.
+1. Open and sign in to desktop QQ.
+2. Open the NowLuma console and go to **QQ sessions**.
+3. Click **Refresh**, select the process and click **Load**.
+4. On the first attach for that account, **Confirm account connection** opens. Check `我已阅读并确认此账号的接入风险` and **Confirm and connect** becomes available.
+5. Once the status reads **Online**, add an endpoint in **Bot connections**.
 
-To automate subsequent attaches, see [the service listener settings](settings-runtime.md#webui-listener).
+To automate later attaches, see [the service listener settings](settings-runtime.md#webui-listener).
 
 ## Desktop and permissions
 
-- Linux native mode must be able to attach to the same user's QQ process. Read the log on permission failures; do not mask them with `chmod 777`.
-- Windows may show an integrity-level notice; follow the UI and do not disable all isolation.
-- For remote access, prefer SSH tunnels or HTTPS; see [Access and network](access-network.md).
+- Linux native mode attaches to the same user's QQ process. If permission fails, read the log and adjust the user or permissions as prompted. Do not use `chmod 777` instead of fixing permissions.
+- Windows may show an integrity-level notice. Follow the UI and keep the system isolation settings.
+- For remote access, use an SSH tunnel or HTTPS. See [Access and network](access-network.md).
 
 <span id="limits-and-verification" class="legacy-heading-anchor" aria-hidden="true"></span>
 

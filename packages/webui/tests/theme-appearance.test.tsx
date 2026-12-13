@@ -191,6 +191,42 @@ describe('ThemeProvider manual preferences and replay ownership', () => {
         expect(mocks.applyAppearance).toHaveBeenLastCalledWith(saved, 'light', null, false, false);
     });
 
+    it('follows live system light/dark changes without saving a system choice', async () => {
+        server.mode = 'system';
+        const original = window.matchMedia;
+        const themeMedia = Object.assign(new EventTarget(), { matches: false });
+        vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+            query === '(prefers-color-scheme: dark)'
+                ? (themeMedia as MediaQueryList)
+                : original(query),
+        );
+        const saved = (await ready()).savedAppearance;
+        expect(saved.mode).toBe('system');
+        vi.mocked(setItem).mockClear();
+        expect(mocks.applyAppearance).toHaveBeenLastCalledWith(
+            expect.objectContaining({ mode: 'system' }),
+            'light',
+            null,
+            false,
+            false,
+        );
+        themeMedia.matches = true;
+        themeMedia.dispatchEvent(Object.assign(new Event('change'), { matches: true }));
+        render();
+        expect(mocks.applyAppearance).toHaveBeenLastCalledWith(
+            expect.objectContaining({ mode: 'system' }),
+            'dark',
+            null,
+            false,
+            false,
+        );
+        const snapshot = current().savedAppearance;
+        await vi.advanceTimersByTimeAsync(800);
+        expect(current().savedAppearance).toEqual(snapshot);
+        expect(posts()).toHaveLength(0);
+        expect(setItem).not.toHaveBeenCalled();
+    });
+
     it('applies live system motion changes without saving them as console preferences', async () => {
         const media = Object.assign(new EventTarget(), { matches: false });
         const matchMedia = window.matchMedia;

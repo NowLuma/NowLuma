@@ -132,7 +132,7 @@ describe('update service', () => {
 
     it('does not update container image layers', async () => {
         const service = await createUpdateService(root, '1.0.0', { isContainer: true });
-        expect(service.status()).toMatchObject({ phase: 'unavailable', message: '请更新容器镜像' });
+        expect(service.status()).toMatchObject({ phase: 'unavailable', deployment: 'docker' });
     });
 
     it('restarts only after the HTTP response has finished', async () => {

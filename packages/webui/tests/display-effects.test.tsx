@@ -166,7 +166,7 @@ describe('Display effects onboarding save/replay boundary', () => {
         choose({ disableMotion: true, performanceMode: 'low' });
         language = 'en';
         expect(controls().props.value).toEqual({ disableMotion: true, performanceMode: 'low' });
-        expect(String(advance().props.children)).toContain('Save and continue');
+        expect(String(advance().props.children)).toContain('Save and open dashboard');
         const click = advance().props.onClick as () => void;
         click();
         click();
@@ -239,7 +239,7 @@ describe('Display effects onboarding save/replay boundary', () => {
     it('replays the same choices locally without reading tokens, saving preferences, or claiming they were saved', () => {
         choose({ disableMotion: false, performanceMode: 'low' }, true);
         const button = advance(true);
-        expect(String(button.props.children)).toContain('应用预览并继续');
+        expect(String(button.props.children)).toContain('结束预览');
         (button.props.onClick as () => void)();
         expect(mocks.next).toHaveBeenCalledOnce();
         expect(mocks.theme.setAppearancePreview).toHaveBeenCalledWith({

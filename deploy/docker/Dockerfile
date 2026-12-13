@@ -3,8 +3,13 @@ FROM node:24.22.1-bookworm-slim AS build
 WORKDIR /source
 RUN npm install --global pnpm@11.25.0
 COPY . .
-RUN pnpm install --frozen-lockfile \
-    && pnpm --filter @nowluma/core build:all \
+RUN pnpm install --frozen-lockfile
+ARG SENTRY_DSN
+ARG SENTRY_FRONTEND_DSN
+ARG POSTHOG_PUBLIC_KEY
+ARG POSTHOG_HOST
+RUN --mount=type=secret,id=sentry_token,env=SENTRY_AUTH_TOKEN \
+    pnpm --filter @nowluma/core build:all \
     && pnpm --filter webui build \
     && node tools/check-release-layout.mjs dist
 

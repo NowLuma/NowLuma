@@ -37,7 +37,6 @@ import {
     isDeveloperOnboardingLocation,
 } from '@/lib/onboarding-navigation';
 import { onboardingExecution } from '@/lib/onboarding-actions';
-import { KernelOnboardingStep } from '@/components/kernel-onboarding-step';
 import { DisplayEffectsOnboardingStep } from '@/components/display-effects';
 import { LanguageToggle } from '@/components/language-toggle';
 import { useT } from '@/i18n';
@@ -45,10 +44,16 @@ import { useT } from '@/i18n';
 interface AppProps {
     onboardingSteps?: AdditionalOnboardingStep[];
     client?: ApiClient;
+    watchReporting?: (client: ApiClient) => () => void;
     autoFocusPassword?: boolean;
 }
 
-export default function App({ onboardingSteps = [], client, autoFocusPassword = true }: AppProps) {
+export default function App({
+    onboardingSteps = [],
+    client,
+    watchReporting,
+    autoFocusPassword = true,
+}: AppProps) {
     return (
         <ActionFeedbackProvider>
             <ThemeProvider>
@@ -58,6 +63,7 @@ export default function App({ onboardingSteps = [], client, autoFocusPassword = 
                         <AuthBoundary
                             onboardingSteps={onboardingSteps}
                             client={client}
+                            watchReporting={watchReporting}
                             autoFocusPassword={autoFocusPassword}
                         />
                     </div>
@@ -102,12 +108,9 @@ function authLocation() {
 function AuthBoundary({
     onboardingSteps,
     client: injectedClient,
+    watchReporting,
     autoFocusPassword,
-}: {
-    onboardingSteps: AdditionalOnboardingStep[];
-    client?: ApiClient;
-    autoFocusPassword: boolean;
-}) {
+}: AppProps & { onboardingSteps: AdditionalOnboardingStep[]; autoFocusPassword: boolean }) {
     const t = useT();
     const finePointer = useFinePointer();
     const [authChecked, setAuthChecked] = useState(false);
@@ -146,6 +149,11 @@ function AuthBoundary({
             }),
         [injectedClient],
     );
+
+    const reportingReady = authChecked && authed && !!agreements && !needsConsent && !mustChange;
+    useEffect(() => {
+        if (reportingReady) return watchReporting?.(client);
+    }, [client, reportingReady, watchReporting]);
 
     const refreshAgreements = useCallback(async () => {
         setAgreements(null);
@@ -568,13 +576,6 @@ function OnboardingGate({
             id: 'display-effects',
             label: '显示效果',
             content: <DisplayEffectsOnboardingStep replay={replay} />,
-            canSkip: false,
-            hideAdvance: true,
-        },
-        {
-            id: 'kernel-choice',
-            label: '选择接入内核',
-            content: <KernelOnboardingStep replay={replay} />,
             canSkip: false,
             hideAdvance: true,
         },

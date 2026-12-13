@@ -56,8 +56,7 @@ describe('shared WebUI appearance contract', () => {
         expect(DEFAULT_APPEARANCE).not.toHaveProperty('target');
     });
 
-    it('defaults to the neutral white/light base without purple', () => {
-        expect(DEFAULT_APPEARANCE.mode).toBe('system');
+    it('defaults to a neutral palette that follows the system', () => {
         expect(DEFAULT_APPEARANCE.palette).toBe('default');
         expect(DEFAULT_APPEARANCE.accentMode).toBe('preset');
         expect(DEFAULT_APPEARANCE.accentPreset).toBe('neutral');

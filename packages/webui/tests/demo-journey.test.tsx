@@ -32,12 +32,19 @@ function browserFixture(query = '') {
     vi.stubGlobal('Element', FakeAnchor);
     vi.stubGlobal('HTMLImageElement', class extends FakeAnchor {});
     vi.stubGlobal('document', { documentElement: {}, addEventListener });
-    vi.stubGlobal('MutationObserver', class { observe() {} });
+    vi.stubGlobal(
+        'MutationObserver',
+        class {
+            observe() {}
+        },
+    );
 
     const isolation = installDemoIsolation();
     const click = (href: string, appHandler?: (event: Event) => void) => {
         const event = new Event('click', { cancelable: true });
-        Object.defineProperty(event, 'target', { value: new FakeAnchor(new URL(href, host.location).href) });
+        Object.defineProperty(event, 'target', {
+            value: new FakeAnchor(new URL(href, host.location).href),
+        });
         const listeners = addEventListener.mock.calls.filter(([type]) => type === 'click');
         // The app root runs between document capture and document bubbling.
         for (const [, listener, capture] of listeners) {
@@ -118,6 +125,8 @@ describe('DEMO browser isolation boundary', () => {
         expect(click('https://external.invalid/', appHandler).defaultPrevented).toBe(true);
         expect(appHandler).not.toHaveBeenCalled();
         expect(desktop).toHaveBeenCalledOnce();
+        expect(click('/desktop/#qq=2').defaultPrevented).toBe(true);
+        expect(desktop.mock.calls[1][0].detail).toBe(2);
         expect(blocked).toHaveBeenCalledOnce();
         expect(navigate).toHaveBeenCalledTimes(1);
     });

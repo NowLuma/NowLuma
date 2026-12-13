@@ -7,6 +7,8 @@ import { normalizeUpdateSourceConfig, type UpdateSourceConfig } from './update-s
 
 export interface RuntimeConfig {
     updateSource?: UpdateSourceConfig;
+    /** Omitted until the operator changes the default in the console. */
+    telemetryEnabled?: boolean;
     webuiPort?: number;
     /** When true, every newly-discovered QQ process gets auto-injected by
      * the HookManager. Also overridable at runtime via NOWLUMA_HOOK_AUTOLOAD.
@@ -55,6 +57,9 @@ export const MAX_LOG_RETAIN_DAYS = Math.floor(Number.MAX_SAFE_INTEGER / (24 * 60
 export function normalizeRuntimeConfig(parsed: unknown): RuntimeConfig {
     const obj = isObject(parsed) ? parsed : {};
     return {
+        ...(obj.telemetryEnabled === undefined
+            ? {}
+            : { telemetryEnabled: normalizeRequiredBool(obj.telemetryEnabled, false, 'telemetryEnabled') }),
         ...(obj.updateSource === undefined
             ? {}
             : { updateSource: normalizeUpdateSourceConfig(obj.updateSource) }),
@@ -263,6 +268,7 @@ function sameRuntimeConfig(parsed: Record<string, unknown>, n: RuntimeConfig): b
         parsed.logMaxTotalMb === n.logMaxTotalMb &&
         parsed.logRetainDays === n.logRetainDays &&
         parsed.logPerUin === n.logPerUin &&
+        parsed.telemetryEnabled === n.telemetryEnabled &&
         JSON.stringify(parsed.updateSource) === JSON.stringify(n.updateSource)
     );
 }

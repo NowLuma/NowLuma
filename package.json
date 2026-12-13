@@ -1,7 +1,7 @@
 {
   "license": "GPL-3.0-only",
   "name": "nowluma-monorepo",
-  "version": "2.6.1",
+  "version": "2.6.5",
   "description": "Nowluma monorepo workspace (pnpm)",
   "private": true,
   "type": "module",
@@ -40,6 +40,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@sentry/bundler-plugins": "11.27.0",
     "@stylistic/eslint-plugin": "5.10.0",
     "@vitest/coverage-istanbul": "4.1.12",
     "@vitest/coverage-v8": "4.1.12",

@@ -91,8 +91,8 @@ const STEP_COPY = {
     'no-qq': [
         ['先打开并登录 QQ', 'Open QQ and sign in first'],
         [
-            '在运行 Nowluma 的设备上打开 QQ 并登录。',
-            'Open QQ on the device running Nowluma and sign in.',
+            '在运行 NowLuma 的设备上打开 QQ 并登录。',
+            'Open QQ on the device running NowLuma and sign in.',
         ],
         'refresh-all',
         ['我已打开 QQ', 'I’ve opened QQ'],
@@ -106,15 +106,15 @@ const STEP_COPY = {
     'selection-lost': [
         ['所选 QQ 已不在列表中', 'The selected QQ session is no longer listed'],
         [
-            '重新检查后选择，可能是 QQ 已退出或重启。',
+            'QQ 可能已退出或重启。刷新列表后重新选择。',
             'QQ may have quit or restarted. Check again, then select a session.',
         ],
         'refresh-all',
         CHECK_AGAIN,
     ],
     mismatch: [
-        ['QQ 会话身份待确认', 'QQ session identity is unconfirmed'],
-        ['请确认 QQ 已完成登录，再重新检查。', 'Finish signing in to QQ, then check again.'],
+        ['请确认 QQ 已登录', 'Check your QQ sign-in'],
+        ['登录后，点「重新检查」更新账号状态。', 'After signing in, choose Check again.'],
         'refresh-all',
         CHECK_AGAIN,
     ],
@@ -141,14 +141,14 @@ const STEP_COPY = {
         RECONNECT,
     ],
     'need-load': [
-        ['QQ 会话待接入', 'The QQ session is not connected yet'],
+        ['可以接入 QQ 了', 'The QQ session is not connected yet'],
         null,
         'load',
-        ['选择内核并接入', 'Select a kernel and connect'],
+        ['接入 QQ', 'Connect QQ'],
     ],
     'manual-stopped': [
         ['QQ 会话已停止', 'The QQ session was stopped'],
-        ['需要时手动接入。', 'Load it manually when needed.'],
+        ['到「QQ 会话」重新接入。', 'Reconnect from QQ sessions.'],
         null,
         null,
     ],
@@ -156,7 +156,7 @@ const STEP_COPY = {
         ['等待 QQ 会话连接', 'Waiting for the QQ session to connect'],
         ['如果状态没有变化，可以重新检查。', 'Check again if the status does not change.'],
         'refresh',
-        ['检查一下', 'Check status'],
+        ['刷新状态', 'Check status'],
     ],
     'need-login': [
         ['请在 QQ 中完成登录', 'Finish signing in to QQ'],
@@ -182,8 +182,8 @@ const STEP_COPY = {
     'no-network': [
         ['连接你的机器人', 'Connect your bot'],
         [
-            '添加连接，按连接方式配置机器人程序。',
-            'Add a connection and configure your bot for that connection type.',
+            '添加 HTTP 或 WebSocket 连接，填入机器人使用的地址和端口。',
+            'Add an HTTP or WebSocket connection with the address and port your bot uses.',
         ],
         'open-config',
         CONFIGURE_BOT,
@@ -203,7 +203,7 @@ const STEP_COPY = {
     'network-warn': [
         ['机器人连接需要检查', 'Check your bot connection'],
         [
-            '检查程序是否已连接，以及访问令牌是否一致。',
+            '检查机器人是否在运行，并核对两端的访问令牌。',
             'Check that the bot is connected and the access tokens match.',
         ],
         'details',
@@ -212,11 +212,11 @@ const STEP_COPY = {
     ready: [
         ['连接已就绪', 'Connection ready'],
         [
-            '请在运行记录核对消息；回复由机器人程序负责。',
-            'Check messages in the runtime logs. Your bot handles replies.',
+            '给机器人发一条消息，在「运行记录」里查看收发情况。',
+            'Send your bot a message, then check Logs for incoming messages and replies.',
         ],
         'details',
-        ['连接说明', 'Connection details'],
+        ['查看连接详情', 'View connection details'],
     ],
 } as const satisfies Record<StepId, StepCopy>;
 
@@ -371,8 +371,13 @@ export function nextStep(
         case 'disconnected':
             return view('disconnected');
 
-        case 'available':
+        case 'available': {
+            const account = target.loggedIn ? target.uin : target.account?.uin;
+            if (!account || account === '0') {
+                return view('need-login', { action: 'refresh-all', error: target.error || '' });
+            }
             return view('need-load', { error: target.error || '' });
+        }
 
         case 'connecting':
             return view('waiting-online', { error: target.error || '' });
@@ -427,8 +432,8 @@ export function nextStep(
     const migrationNote =
         migration?.phase === 'failed' && migration.usable
             ? t(
-                  '历史消息整理没完成，但不影响 QQ 使用。',
-                  'Message history migration did not finish. QQ remains usable.',
+                  'QQ 可正常使用。历史消息整理失败，请查看运行记录。',
+                  'QQ is available. Check Logs for the message history migration error.',
               )
             : '';
 

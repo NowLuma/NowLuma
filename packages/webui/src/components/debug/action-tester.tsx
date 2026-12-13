@@ -483,7 +483,7 @@ export function ActionTester({
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>
                             {t(
-                                '写入类调用会直接影响当前账号。',
+                                '写入类调用会直接改动当前账号。',
                                 'Write actions affect the selected account directly.',
                             )}
                         </span>
@@ -566,8 +566,8 @@ export function ActionTester({
                             {doc!.invariants && doc!.invariants.length > 0 && (
                                 <p className="text-xs text-muted-foreground/70">
                                     {t(
-                                        `约束:${doc!.invariants.join('；')}`,
-                                        `Constraints: ${doc!.invariants.join('; ')}`,
+                                        `约束：${doc!.invariants.join('，')}`,
+                                        `Constraints: ${doc!.invariants.join(', ')}`,
                                     )}
                                 </p>
                             )}
@@ -745,10 +745,10 @@ export function ActionTester({
                         <code className="font-mono text-foreground">{uin}</code>
                         {t(' 执行 ', ' to run ')}
                         <code className="font-mono text-foreground">{actionName}</code>
-                        {t('，该操作会', '; the action will ')}
+                        {t('。该操作会', '. The action will ')}
                         <strong className="text-foreground">
                             {t(
-                                '真实生效且通常不可撤销',
+                                '立即生效，通常无法撤销',
                                 'take effect immediately and usually cannot be undone',
                             )}
                         </strong>
@@ -764,8 +764,8 @@ export function ActionTester({
                 onOpenChange={setConfirmClearHistory}
                 title={t('清空调用历史？', 'Clear action history?')}
                 description={t(
-                    '仅移除此浏览器保存的调用历史，不会撤销已经执行的接口。',
-                    'This clears the history stored in this browser. It does not undo actions already run.',
+                    '移除此浏览器保存的调用历史。已经执行的操作不受影响。',
+                    'Removes this browser’s action history. Actions that already ran are unaffected.',
                 )}
                 confirmText={t('清空历史', 'Clear history')}
                 destructive

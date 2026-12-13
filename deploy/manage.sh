@@ -2,16 +2,22 @@
 # Nowluma management CLI
 set -euo pipefail
 DOCKER=(docker)
+RUNNING_SCRIPT=${BASH_SOURCE[0]}
+[[ $RUNNING_SCRIPT == /* ]] || RUNNING_SCRIPT="$PWD/$RUNNING_SCRIPT"
+SCRIPT_ASSET_BASE=https://nowluma.github.io/NowLuma
+registration="${XDG_CONFIG_HOME:-$HOME/.config}/nowluma/deployment"
+cli=''
+installer=0
 if [[ ${BASH_SOURCE[0]##*/} == nowluma ]]; then
-    registration="${XDG_CONFIG_HOME:-$HOME/.config}/nowluma/deployment"
+    cli=$RUNNING_SCRIPT
     if [[ -L $registration || ! -f $registration ]] ||
         ! { IFS= read -r SCRIPT_DIR && IFS= read -r privilege; } < "$registration"; then
         printf '%s\n' 'No deployment registered for this user. Run the Nowluma installation wizard.' >&2
         exit 1
     fi
 elif [[ ${1:-} == --deployment ]]; then
-    # The installer may manage a retained deployment with a newer script.
     (( $# >= 4 )) || exit 2
+    installer=1
     SCRIPT_DIR=$2; privilege=$3; shift 3
 else
     SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -32,10 +38,8 @@ LANGUAGE=${NOWLUMA_LANG:-}
 [[ -n $LANGUAGE ]] || LANGUAGE=$(read_env NOWLUMA_LANG)
 LANGUAGE=${LANGUAGE:-zh}
 msg() { local format=$1; [[ $LANGUAGE != en ]] || format=$2; shift 2; printf "$format\n" "$@"; }
-usage() { msg '用法：nowluma [start|stop|restart|logs|doctor|pull|update [版本]]' 'Usage: nowluma [start|stop|restart|logs|doctor|pull|update [VERSION]]'; }
+usage() { msg '用法：nowluma [start|stop|restart|logs|doctor|pull|update [版本]]\nupdate 一次更新管理脚本和镜像，默认使用最新稳定版。' 'Usage: nowluma [start|stop|restart|logs|doctor|pull|update [VERSION]]\nupdate upgrades the management script and image together. The default is the latest stable release.'; }
 case "${1:-}" in -h|--help|help) usage; exit 0 ;; esac
-command -v docker >/dev/null 2>&1 || { msg '请先运行 Linux 安装向导。' 'Run the Linux installation wizard first.' >&2; exit 1; }
-"${DOCKER[@]}" compose version >/dev/null 2>&1 || { msg '需要 Docker Compose v2。' 'Docker Compose v2 is required.' >&2; exit 1; }
 # Only the persisted image selects published mode; ambient variables must not switch modes.
 image=$(read_env NOWLUMA_IMAGE)
 valid_tag() { [[ $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ && ${#1} -le 128 ]]; }
@@ -70,9 +74,112 @@ pull_image() {
         return 3
     fi
 }
-
+write_candidate() {
+    awk -v image="$image" '/^NOWLUMA_IMAGE=/ {$0="NOWLUMA_IMAGE=" image} {print}' .env > "$settings_tmp"
+}
 settings_tmp=''
-trap '[[ -z $settings_tmp ]] || rm -f -- "$settings_tmp"' EXIT
+script_update_tmp=''
+staged_manager=''
+staged_cli=''
+cleanup() {
+    [[ -z $settings_tmp ]] || rm -f -- "$settings_tmp"
+    [[ -z $staged_manager ]] || rm -f -- "$staged_manager"
+    [[ -z $staged_cli ]] || rm -f -- "$staged_cli"
+    [[ -z $script_update_tmp ]] || rm -rf -- "$script_update_tmp"
+}
+trap cleanup EXIT
+
+# Stage each replacement beside its destination, even when the CLI and the
+# deployment live on different filesystems. Keep the old manager until both land.
+publish_manager() {
+    local payload=$1 manager="$SCRIPT_DIR/manage.sh" backup=''
+    if [[ ! -f $manager || -L $manager ]]; then
+        msg '请检查安装目录中的 manage.sh 文件。' 'Check manage.sh in the installation directory.' >&2
+        exit 1
+    fi
+    if [[ -n $cli && ( -e $cli || -L $cli ) ]]; then
+        [[ -f $cli && ! -L $cli ]] && grep -Fxq '# Nowluma management CLI' "$cli" || {
+            msg '已有同名命令，请用 NOWLUMA_BIN_DIR 选择其他目录。' 'An unrelated nowluma command already exists. Choose another directory with NOWLUMA_BIN_DIR.' >&2
+            exit 1
+        }
+    fi
+    if ! cmp -s -- "$payload" "$manager"; then
+        staged_manager=$(mktemp "$SCRIPT_DIR/.nowluma-manager.XXXXXXXX")
+        install -m 0755 -- "$payload" "$staged_manager"
+    fi
+    if [[ -n $cli ]] && { [[ ! -x $cli ]] || ! cmp -s -- "$payload" "$cli"; }; then
+        staged_cli=$(mktemp "$(dirname -- "$cli")/.nowluma-cli.XXXXXXXX")
+        install -m 0755 -- "$payload" "$staged_cli"
+    fi
+    if [[ -z $staged_manager && -z $staged_cli ]]; then return 0; fi
+    if [[ -n $staged_manager ]]; then
+        if [[ -n $staged_cli ]]; then
+            backup="$staged_manager.previous"
+            ln -T -- "$manager" "$backup"
+        fi
+        if ! mv -fT -- "$staged_manager" "$manager"; then
+            [[ -z $backup ]] || rm -f -- "$backup"
+            exit 1
+        fi
+        staged_manager=''
+    fi
+    if [[ -n $staged_cli ]]; then
+        if ! mv -fT -- "$staged_cli" "$cli"; then
+            [[ -z $backup ]] || mv -fT -- "$backup" "$manager"
+            exit 1
+        fi
+        staged_cli=''
+        [[ -z $backup ]] || rm -f -- "$backup"
+    fi
+}
+
+# A verified download installs both copies before it handles any image update.
+if [[ $installer == 1 && ${1:-} == --install-cli ]]; then
+    [[ $# -ge 2 && ( -z $2 || $2 == /*/nowluma ) && -n $image && ! -f docker/Dockerfile ]] || exit 2
+    cli=$2
+    shift 2
+    publish_manager "$RUNNING_SCRIPT"
+    (( $# )) || exit 0
+fi
+
+run_verified_update() {
+    local payload checksum_line expected actual file
+    script_update_tmp=$(mktemp -d "$SCRIPT_DIR/.nowluma-script-update.XXXXXXXX")
+    payload="$script_update_tmp/manage.sh"
+    for file in manage.sh manage.sh.sha256; do
+        if ! curl -q --proto '=https' --proto-redir '=https' --fail --show-error --silent --location --retry 2 \
+            --output "$script_update_tmp/$file" "$SCRIPT_ASSET_BASE/$file"; then
+            msg '管理脚本下载失败，现有脚本保持不变。' 'Could not download the management script. Existing scripts are unchanged.' >&2
+            exit 1
+        fi
+    done
+    checksum_line=$(<"$payload.sha256")
+    [[ $checksum_line =~ ^([a-f0-9]{64})[[:space:]]+manage\.sh$ ]] || {
+        msg '管理脚本校验文件格式无效。' 'Invalid management script checksum file.' >&2
+        exit 1
+    }
+    expected=${BASH_REMATCH[1]}
+    actual=$(sha256sum -- "$payload")
+    [[ ${actual%% *} == "$expected" && $(head -n 1 "$payload") == '#!/usr/bin/env bash' ]] &&
+        grep -Fxq '# Nowluma management CLI' "$payload" && bash -n "$payload" || {
+        msg '管理脚本校验失败，现有脚本保持不变。' 'Management script verification failed. Existing scripts are unchanged.' >&2
+        exit 1
+    }
+    # Direct calls to deploy/manage.sh may also have a registered CLI.
+    if [[ -z $cli && -f $registration && ! -L $registration && $(head -n 1 "$registration") == "$SCRIPT_DIR" ]]; then
+        cli=$(type -P nowluma || true)
+    fi
+    # Use the new updater on this invocation, including from the interactive menu.
+    bash "$payload" --deployment "$SCRIPT_DIR" "$privilege" --install-cli "$cli" "$@"
+    rm -rf -- "$script_update_tmp"
+    script_update_tmp=''
+    image=$(read_env NOWLUMA_IMAGE)
+    export NOWLUMA_IMAGE=$image
+}
+
+command -v docker >/dev/null 2>&1 || { msg '请先运行 Linux 安装向导。' 'Run the Linux installation wizard first.' >&2; exit 1; }
+"${DOCKER[@]}" compose version >/dev/null 2>&1 || { msg '需要 Docker Compose v2。' 'Docker Compose v2 is required.' >&2; exit 1; }
+
 run_action() {
 if (( $# > 1 )) && [[ $1 != update || $# != 2 ]]; then usage >&2; return 2; fi
 case "$1" in
@@ -80,19 +187,36 @@ case "$1" in
     start|update)
         require_deployment
         if [[ $1 == update ]]; then
+            [[ -n $image && ! -f docker/Dockerfile ]] || { msg '源码部署请更新源码后运行 start。' 'For source deployments, update the checkout and run start.' >&2; return 2; }
+            local version=latest digest
             if [[ $# == 2 ]]; then
-                [[ -n $image ]] || { msg '源码部署不能切换到镜像更新。' 'Source deployments cannot switch to image updates.' >&2; return 2; }
                 version=${2#v}
                 valid_tag "$version" || { msg '请输入已发行的版本号。' 'Use a published version number.' >&2; return 2; }
-                image="wsxyt/nowluma:$version"
-                export NOWLUMA_IMAGE=$image
-                settings_tmp=$(mktemp "$SCRIPT_DIR/.env.XXXXXXXX")
-                saved_image=$image
-                # A retained older manage.sh only understands the fully qualified spelling.
-                grep -Fxq '# Nowluma management CLI' "$SCRIPT_DIR/manage.sh" || saved_image="docker.io/$image"
-                awk -v image="$saved_image" '/^NOWLUMA_IMAGE=/ {$0="NOWLUMA_IMAGE=" image} {print}' .env > "$settings_tmp"
             fi
+            if [[ $installer == 0 ]]; then
+                run_verified_update "$@"
+                return
+            fi
+            msg '管理脚本已更新，正在升级镜像。' 'Management script updated. Upgrading the image.'
+            image="wsxyt/nowluma:$version"
+            export NOWLUMA_IMAGE=$image
+            settings_tmp=$(mktemp "$SCRIPT_DIR/.env.XXXXXXXX")
+            write_candidate
             pull_image
+            if [[ $# == 1 ]]; then
+                # Select the digest this pull resolved, not a mutable tag.
+                digest=$("${DOCKER[@]}" image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image" |
+                    awk -F@ -v repo=wsxyt/nowluma '$1 == repo || $1 == "docker.io/" repo {print $2}' | sort -u) ||
+                    digest=''
+                [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || {
+                    msg 'Docker 没有返回唯一的镜像摘要，原设置已保留。' \
+                        'Docker did not return a single image digest; settings still select the old image.' >&2
+                    return 1
+                }
+                image="wsxyt/nowluma@$digest"
+                export NOWLUMA_IMAGE=$image
+                write_candidate
+            fi
         fi
         if [[ -n $image ]]; then
             if ! compose up -d --no-build --pull never --wait --wait-timeout 240; then
@@ -149,17 +273,15 @@ esac
 
 if (( $# )); then run_action "$@"; exit; fi
 while true; do
-    msg '\nNowluma\n1. 启动  2. 停止  3. 重启  4. 日志  5. 诊断  6. 拉取已选镜像  7. 更新至指定版本  0. 退出' \
-        '\nNowluma\n1. Start  2. Stop  3. Restart  4. Logs  5. Diagnostics  6. Pull saved image  7. Update to version  0. Exit'
+    msg '\nNowluma\n1. 启动  2. 停止  3. 重启  4. 日志  5. 诊断  6. 拉取已选镜像  7. 升级管理脚本和镜像  0. 退出' \
+        '\nNowluma\n1. Start  2. Stop  3. Restart  4. Logs  5. Diagnostics  6. Pull saved image  7. Upgrade management script and image  0. Exit'
     printf '> '
     IFS= read -r choice || exit 0
     case "$choice" in
         0) exit 0 ;;
         1) run_action start ;; 2) run_action stop ;; 3) run_action restart ;;
         4) run_action logs ;; 5) run_action doctor ;; 6) run_action pull ;;
-        7) msg '目标版本（回车取消）：' 'Target version (Enter to cancel):'
-           IFS= read -r version || exit 0
-           [[ -z $version ]] || run_action update "$version" ;;
+        7) run_action update ;;
         *) msg '请选择 0–7。' 'Choose 0–7.' >&2 ;;
     esac
 done

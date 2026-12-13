@@ -75,8 +75,8 @@ export function TotpPanel() {
                     </p>
                     <p className="text-muted-foreground">
                         {t(
-                            '当前状态未知；请重新载入页面后确认是否已开启。',
-                            'Status is unknown; reload the page to confirm whether 2FA is enabled.',
+                            '当前状态未知。重新载入页面后确认是否已开启。',
+                            'Status is unknown. Reload the page to confirm whether 2FA is enabled.',
                         )}
                     </p>
                 </div>
@@ -107,8 +107,8 @@ export function TotpPanel() {
                     <SettingRow
                         label={t('关闭 2FA', 'Disable 2FA')}
                         hint={t(
-                            '需要当前密码，以及验证码或恢复码。其他设备的会话将失效。',
-                            'Requires the current password plus a code or recovery code. Other device sessions will be revoked.',
+                            '需要当前密码和验证码或恢复码。其他设备上的会话会立即退出。',
+                            'Requires the current password and a code or recovery code. Other device sessions are revoked immediately.',
                         )}
                     >
                         <Button
@@ -125,8 +125,8 @@ export function TotpPanel() {
                 <SettingRow
                     label="Authenticator"
                     hint={t(
-                        '未开启；绑定验证器后用 6 位验证码确认。',
-                        'Not enabled; after binding an authenticator, confirm with a 6-digit code.',
+                        '当前未开启。绑定验证器后，用 6 位验证码确认。',
+                        'Not enabled. After binding an authenticator, confirm with a 6-digit code.',
                     )}
                 >
                     <Button variant="glass" size="sm" onClick={() => setSetupOpen(true)}>
@@ -147,11 +147,11 @@ export function TotpPanel() {
                 onOpenChange={setDisableOpen}
                 title={t('关闭双重验证', 'Disable two-factor authentication')}
                 description={t(
-                    '关闭后，只需访问密码即可登录。其他已登录会话会立即失效。',
-                    'After disabling, only the access password is required to sign in. Other signed-in sessions are revoked immediately.',
+                    '关闭后，登录只需访问密码。其他已登录会话会立即退出。',
+                    'After disabling, sign-in uses the access password only. Other signed-in sessions are revoked immediately.',
                 )}
                 confirmText={t('关闭 2FA', 'Disable 2FA')}
-                closeLabel={t('关闭关闭双重验证', 'Close two-factor authentication')}
+                closeLabel={t('关闭双重验证弹窗', 'Close two-factor authentication dialog')}
                 destructive
                 onSubmit={async (password, second) => api.totp.disable(password, second)}
                 onDone={refresh}
@@ -325,7 +325,7 @@ function TotpSetupDialog({
             description={
                 recoveryCodes
                     ? t(
-                          '这些恢复码只显示一次。丢失 Authenticator 时用它们登录。',
+                          '这些恢复码只显示一次。丢失 Authenticator 时，用它们登录。',
                           'These recovery codes are shown once. Use them if you lose your authenticator.',
                       )
                     : t(
@@ -388,8 +388,8 @@ function TotpSetupDialog({
                                         if (!(await copyText(enrollment.secret))) {
                                             setError(
                                                 t(
-                                                    '复制密钥失败，请选择上方密钥手动复制。',
-                                                    'Failed to copy the secret; select the secret above to copy it manually.',
+                                                    '复制密钥失败。请选中上方密钥手动复制。',
+                                                    'Could not copy the secret. Select the secret above to copy it manually.',
                                                 ),
                                             );
                                         }
@@ -695,11 +695,11 @@ function TotpRegenDialog({
                 codes
                     ? t(
                           '旧恢复码已作废。请保存下面的新码。',
-                          'Old recovery codes are now invalid. Save the new codes below.',
+                          'Old recovery codes no longer work. Save the new codes below.',
                       )
                     : t(
                           '需要当前密码和 Authenticator 验证码。旧恢复码会立即作废。',
-                          'Requires the current password and an authenticator code. Old recovery codes become invalid immediately.',
+                          'Requires the current password and an authenticator code. Old recovery codes stop working immediately.',
                       )
             }
             closeLabel={t('关闭恢复码', 'Close recovery codes')}

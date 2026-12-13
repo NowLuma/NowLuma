@@ -7,7 +7,7 @@ export const CHAPTER_GROUPS = [
   },
   {
     title: { zh: '接入与调试', en: 'Connect and debug' },
-    chapters: ['overview', 'qq-connection', 'onebot-config', 'logs', 'debug'],
+    chapters: ['overview', 'qq-connection', 'multi-qq', 'onebot-config', 'logs', 'debug'],
   },
   {
     title: { zh: '配置与维护', en: 'Configure and maintain' },
@@ -28,8 +28,8 @@ export const CHAPTER_GROUPS = [
 export const CHAPTER_IDS = CHAPTER_GROUPS.flatMap(({ chapters }) => chapters);
 
 export const LOCALES = {
-  zh: { htmlLang: 'zh-CN', title: 'Nowluma 文档', label: '简体中文' },
-  en: { htmlLang: 'en', title: 'Nowluma documentation', label: 'English' },
+  zh: { htmlLang: 'zh-CN', title: 'NowLuma 文档', label: '简体中文' },
+  en: { htmlLang: 'en', title: 'NowLuma documentation', label: 'English' },
 };
 
 export function tutorialForPage(relativePath, tutorial) {

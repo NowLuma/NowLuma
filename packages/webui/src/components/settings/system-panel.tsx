@@ -136,8 +136,8 @@ export function SystemPanel() {
                     detail: `${host.trim()}:${portNum}`,
                     successTitle: t('服务设置已更新', 'Service settings updated'),
                     successDetail: t(
-                        '重启 Nowluma 后生效',
-                        'Changes apply after restarting Nowluma',
+                        '重启 NowLuma 后生效',
+                        'Changes apply after restarting NowLuma',
                     ),
                     errorTitle: t('服务设置更新失败', 'Could not update service settings'),
                 },
@@ -158,15 +158,15 @@ export function SystemPanel() {
                 flash(
                     'ok',
                     t(
-                        '已保存，重启 Nowluma 后生效',
-                        'Saved. Changes apply after restarting Nowluma.',
+                        '已保存，重启 NowLuma 后生效',
+                        'Saved. Changes apply after restarting NowLuma.',
                     ),
                 );
             } else {
                 setMsg({
                     kind: 'err',
                     text: t(
-                        '已保存，但状态刷新失败；请手动刷新页面，重启后应用。',
+                        '已保存，但状态刷新失败。请手动刷新页面，重启后应用。',
                         'Saved, but status refresh failed. Refresh the page. Changes apply after restart.',
                     ),
                 });
@@ -196,8 +196,8 @@ export function SystemPanel() {
                     detail: t('正在校验证书与私钥', 'Validating the certificate and private key'),
                     successTitle: t('TLS 证书已更新', 'TLS certificate updated'),
                     successDetail: t(
-                        '重启 Nowluma 后生效',
-                        'Changes apply after restarting Nowluma',
+                        '重启 NowLuma 后生效',
+                        'Changes apply after restarting NowLuma',
                     ),
                     errorTitle: t('TLS 证书更新失败', 'Could not update the TLS certificate'),
                 },
@@ -220,7 +220,7 @@ export function SystemPanel() {
                 setMsg({
                     kind: 'err',
                     text: t(
-                        '证书已保存，但状态刷新失败；请手动刷新页面，重启后应用。',
+                        '证书已保存，但状态刷新失败。请手动刷新页面，重启后应用。',
                         'Certificate saved, but status refresh failed. Refresh the page. Changes apply after restart.',
                     ),
                 });
@@ -264,7 +264,7 @@ export function SystemPanel() {
                 setMsg({
                     kind: 'err',
                     text: t(
-                        '证书已删除，但状态刷新失败；请手动刷新页面。',
+                        '证书已删除，但状态刷新失败。请手动刷新页面。',
                         'Certificate deleted, but status refresh failed. Refresh the page.',
                     ),
                 });
@@ -372,7 +372,7 @@ export function SystemPanel() {
                 setMsg({
                     kind: 'err',
                     text: t(
-                        `${summary}；但界面状态刷新失败，请手动刷新页面`,
+                        `${summary}。界面状态刷新失败，请手动刷新页面`,
                         `${summary}. The display could not refresh. Refresh the page.`,
                     ),
                 });
@@ -385,8 +385,8 @@ export function SystemPanel() {
                 text: refreshed
                     ? message
                     : t(
-                          `${message}；界面状态刷新失败，请手动刷新页面`,
-                          `${message} — status refresh failed. Refresh the page.`,
+                          `${message}。界面状态刷新失败，请手动刷新页面`,
+                          `${message} Status refresh failed. Refresh the page.`,
                       ),
             });
             throw e;
@@ -463,8 +463,8 @@ export function SystemPanel() {
             <div className="flex min-w-0 flex-col gap-7">
                 <p className="text-xs leading-relaxed text-muted-foreground">
                     {t(
-                        '监听、桌面入口与 HTTPS 设置保存后需重启 Nowluma；请在部署中手动重启。',
-                        'Listener, desktop access, and HTTPS changes require a Nowluma restart. Restart Nowluma manually in your deployment.',
+                        '监听、桌面入口与 HTTPS 设置会在重启 NowLuma 后生效。请在部署中手动重启。',
+                        'Listener, desktop access, and HTTPS changes take effect after a NowLuma restart. Restart NowLuma manually in your deployment.',
                     )}
                 </p>
 
@@ -548,12 +548,12 @@ export function SystemPanel() {
                             >
                                 {host.trim() === '0.0.0.0'
                                     ? t(
-                                          '允许局域网访问；建议启用 HTTPS 并使用强访问凭据。',
-                                          'Allows LAN access. Use HTTPS and strong access credentials.',
+                                          '允许局域网访问。建议启用 HTTPS 并使用强密码。',
+                                          'Allows LAN access. Use HTTPS and a strong password.',
                                       )
                                     : t(
-                                          '默认仅本机访问，也可填写明确的绑定地址。',
-                                          'The default allows local access only. You can enter a specific bind address.',
+                                          '默认绑定 127.0.0.1。也可以填写具体的绑定地址。',
+                                          'Binds to 127.0.0.1 by default. You can enter a specific bind address.',
                                       )}
                             </p>
                         </div>
@@ -573,14 +573,14 @@ export function SystemPanel() {
                                 onChange={(e) => setTrustProxy(e.target.value)}
                                 disabled={saving}
                                 placeholder={t(
-                                    '留空=只信任 socket 对端；1=信任反代头',
-                                    'Blank: trust only the socket peer; 1: trust reverse-proxy headers',
+                                    '留空：只信任直连客户端。1：信任反向代理头',
+                                    'Blank: trust direct clients only. 1: trust reverse-proxy headers',
                                 )}
                             />
                             <p className="text-xs leading-relaxed text-muted-foreground">
                                 {t(
-                                    '仅在受信任反向代理之后设置 1 / loopback / IP 列表。',
-                                    'Set 1, loopback, or a list of IP addresses only behind a trusted reverse proxy.',
+                                    '部署在受信任的反向代理之后时，填写 1、loopback 或 IP 列表。',
+                                    'Behind a trusted reverse proxy, enter 1, loopback, or a list of IP addresses.',
                                 )}
                             </p>
                         </div>
@@ -617,8 +617,8 @@ export function SystemPanel() {
                     title={t('QQ 桌面', 'QQ desktop')}
                     icon={Monitor}
                     description={t(
-                        '只设置入口，不改变桌面服务监听端口。',
-                        'These settings only change the desktop link, not the desktop server’s listening port.',
+                        '这里设置桌面入口。桌面服务的监听端口保持不变。',
+                        'These settings control the desktop link. The desktop server’s listening port stays the same.',
                     )}
                 >
                     <SettingRow
@@ -655,8 +655,8 @@ export function SystemPanel() {
                     <SettingRow
                         label={t('当前桌面', 'Current desktop')}
                         hint={t(
-                            '端口为 0 且地址留空时隐藏入口。',
-                            'Set the port to 0 and leave the URL blank to hide the link.',
+                            '端口填 0 并清空地址会隐藏入口。',
+                            'Set the port to 0 and clear the URL to hide the link.',
                         )}
                     >
                         <DesktopButton />
@@ -672,8 +672,8 @@ export function SystemPanel() {
                         </summary>
                         <p className="max-w-prose leading-relaxed">
                             {t(
-                                '地址留空时使用当前主机名和发布端口；同源 HTTPS 反向代理请填代理地址。入口不传递控制台令牌或 QQ 密码。Docker 桌面使用当前控制台会话，QQ 扫码与自动登录仍在客户端完成。',
-                                'A blank URL uses the current hostname and published port. For a same-origin HTTPS reverse proxy, enter the proxy URL. The link does not pass console tokens or QQ passwords. The Docker desktop uses the current console session, but QR-code sign-in and automatic sign-in still happen in the QQ client.',
+                                '地址留空时使用当前主机名和发布端口。同源 HTTPS 反向代理请填代理地址。入口沿用当前控制台会话，控制台令牌和 QQ 密码不会写入链接。Docker 桌面使用这个会话，QQ 扫码与自动登录仍在客户端完成。',
+                                'A blank URL uses the current hostname and published port. For a same-origin HTTPS reverse proxy, enter the proxy URL. The link reuses your current console session. Console tokens and QQ passwords stay out of the URL. The Docker desktop uses this session, while QR-code and automatic sign-in still happen in the QQ client.',
                             )}
                         </p>
                     </details>
@@ -710,8 +710,8 @@ export function SystemPanel() {
                         <SettingRow
                             label={t('已安装证书', 'Installed certificate')}
                             hint={t(
-                                '私钥不回显；未编辑时保留原内容。',
-                                'The private key is hidden. The installed certificate and key are preserved unless replaced.',
+                                '私钥不会显示。未修改时会保留现有证书和私钥。',
+                                'The private key stays hidden. The installed certificate and key are kept unless replaced.',
                             )}
                         >
                             <div className="flex flex-wrap gap-2">
@@ -795,13 +795,13 @@ export function SystemPanel() {
                         </summary>
                         <p className="max-w-prose leading-relaxed">
                             {t(
-                                '私钥仅写入服务器 ',
-                                'The private key is stored only on the server at ',
+                                '私钥保存在服务器的 ',
+                                'The private key is stored on the server at ',
                             )}
                             <code className="font-mono">config/key.pem</code>
                             {t(
-                                '（0600 权限）。无效证书会被拒绝。启用 TLS 后若证书无法加载，WebUI 将停止启动，不会降级为 HTTP。',
-                                ' (permissions: 0600). Invalid certificates are rejected. If TLS is enabled and the certificate cannot be loaded, the WebUI will not start or fall back to HTTP.',
+                                '（权限 0600）。无效证书会被拒绝。启用 TLS 后，证书加载失败会阻止 WebUI 启动。',
+                                ' (permissions: 0600). Invalid certificates are rejected. If TLS is enabled and the certificate cannot be loaded, the WebUI stops during startup.',
                             )}
                         </p>
                     </details>
@@ -828,8 +828,8 @@ export function SystemPanel() {
                     <SettingRow
                         label={t('导出备份', 'Export backup')}
                         hint={t(
-                            '外观、服务设置与证书；不含消息数据库。',
-                            'Includes appearance, service settings, and certificates, but not message databases.',
+                            '备份包含外观、服务设置与证书。消息数据库不在备份中。',
+                            'The backup includes appearance, service settings, and certificates. Message databases are not included.',
                         )}
                     >
                         <div className="flex min-w-0 flex-col gap-2">
@@ -863,8 +863,8 @@ export function SystemPanel() {
                             {exportCreds && (
                                 <p className="text-xs leading-relaxed text-destructive">
                                     {t(
-                                        '包含 WebUI 登录状态、TLS 私钥、通知渠道地址与 OneBot 访问令牌，请妥善保管。',
-                                        'Contains WebUI sign-in state, the TLS private key, notification channel addresses, and OneBot access tokens. Store this backup securely.',
+                                        '包含 WebUI 登录状态、TLS 私钥、通知渠道地址与 OneBot 访问令牌。请把备份保存到安全位置。',
+                                        'Contains WebUI sign-in state, the TLS private key, notification channel addresses, and OneBot access tokens. Keep this backup somewhere safe.',
                                     )}
                                 </p>
                             )}
@@ -873,8 +873,8 @@ export function SystemPanel() {
                     <SettingRow
                         label={t('恢复备份', 'Restore backup')}
                         hint={t(
-                            '选择文件后确认覆盖。恢复完成需重启。',
-                            'Choose a file and confirm that it can overwrite your settings. Restart after restoring.',
+                            '选择文件后确认覆盖，恢复完成需重启。',
+                            'Choose a file and confirm the overwrite. Restart after restoring.',
                         )}
                     >
                         <div className="flex min-w-0 flex-col gap-2">
@@ -907,8 +907,8 @@ export function SystemPanel() {
                             {restoreCreds && (
                                 <p className="text-xs leading-relaxed text-destructive">
                                     {t(
-                                        '将覆盖 WebUI 登录状态、TLS 私钥、通知渠道地址与 OneBot 访问令牌；不知道备份中的口令可能无法登录。',
-                                        'This overwrites WebUI sign-in state, the TLS private key, notification channel addresses, and OneBot access tokens. You may be unable to sign in without the password from the backup.',
+                                        '将覆盖 WebUI 登录状态、TLS 私钥、通知渠道地址与 OneBot 访问令牌。请确认你记得备份中的口令，否则恢复后可能无法登录。',
+                                        'This overwrites WebUI sign-in state, the TLS private key, notification channel addresses, and OneBot access tokens. Make sure you know the password in the backup, or you may not be able to sign in after restoring.',
                                     )}
                                 </p>
                             )}
@@ -935,8 +935,8 @@ export function SystemPanel() {
                         </summary>
                         <p className="max-w-prose leading-relaxed">
                             {t(
-                                '通知渠道与 OneBot 配置仅随敏感配置导出。恢复前先校验，写入出错会回滚；成功后删除临时快照。',
-                                'Notification channels and OneBot configuration are exported only when sensitive settings are included. The backup is validated before restoring. Write failures roll back the changes; a successful restore removes the temporary snapshot.',
+                                '勾选敏感配置时，通知渠道与 OneBot 配置会一起导出。恢复前会校验备份，写入出错时回滚。恢复成功后会删除临时快照。',
+                                'Notification channels and OneBot configuration are included when sensitive settings are selected. The backup is validated before restoring, and write failures roll back the changes. A successful restore removes the temporary snapshot.',
                             )}
                         </p>
                     </details>
@@ -949,8 +949,8 @@ export function SystemPanel() {
                     onOpenChange={setConfirmDeleteCert}
                     title={t('删除 TLS 证书？', 'Delete the TLS certificate?')}
                     description={t(
-                        '将移除服务器上的证书与私钥。若 HTTPS 仍处于启用状态，下次启动将无法继续使用当前证书。',
-                        'This removes the certificate and private key from the server. If HTTPS is still enabled, the current certificate will no longer be available on the next startup.',
+                        '将移除服务器上的证书与私钥。HTTPS 仍然启用时，下次启动会因缺少证书而失败。',
+                        'Removes the certificate and private key from the server. If HTTPS remains enabled, the next startup will fail without a certificate.',
                     )}
                     confirmText={t('删除证书', 'Delete certificate')}
                     destructive
@@ -968,8 +968,8 @@ export function SystemPanel() {
                     description={
                         pendingBackup
                             ? t(
-                                  `将从 ${pendingBackup.name} 覆盖当前系统配置${restoreCreds ? '，包括敏感配置、TLS 私钥与 OneBot 配置' : ''}。成功后需要重启 Nowluma。`,
-                                  `This will overwrite the current service configuration using ${pendingBackup.name}${restoreCreds ? ', including sensitive settings, the TLS private key, and OneBot configuration' : ''}. Restart Nowluma after a successful restore.`,
+                                  `将用 ${pendingBackup.name} 覆盖当前系统配置${restoreCreds ? '，包括敏感配置、TLS 私钥与 OneBot 配置' : ''}。恢复成功后需要重启 NowLuma。`,
+                                  `This will overwrite the current service configuration with ${pendingBackup.name}${restoreCreds ? ', including sensitive settings, the TLS private key, and OneBot configuration' : ''}. Restart NowLuma after a successful restore.`,
                               )
                             : ''
                     }

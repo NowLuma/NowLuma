@@ -60,6 +60,7 @@ export function LaunchQqButton({ onLaunch }: { onLaunch: (id: number) => void })
             onClick={() => void launch()}
             disabled={busy}
             aria-busy={busy}
+            data-tutorial-control="qq-launch"
         >
             {busy ? (
                 <Loader2 aria-hidden="true" className="size-3.5 motion-safe:animate-spin" />

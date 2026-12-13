@@ -3,12 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitepress';
 import { CHAPTER_GROUPS } from './tutorials.mjs';
-import {
-  DOCS_BASE,
-  LOCALES,
-  markdownOptions,
-  readDocuments,
-} from '../../tools/docs-metadata.mjs';
+import { DOCS_BASE, LOCALES, markdownOptions, readDocuments } from '../../tools/docs-metadata.mjs';
 
 const mark = `data:image/svg+xml;base64,${fs.readFileSync(new URL('../../packages/webui/src/assets/nowluma-mark.svg', import.meta.url)).toString('base64')}`;
 const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,9 +27,10 @@ export default defineConfig(async () => {
     outDir: path.resolve(docsRoot, '../_site'),
     cacheDir: path.resolve(docsRoot, '.vitepress/cache'),
     base: DOCS_BASE,
-    title: 'Nowluma',
+    title: 'NowLuma',
     description: '自托管 QQ 会话与 OneBot v11 控制台',
     lang: 'zh-CN',
+    appearance: 'force-auto',
     cleanUrls: false,
     markdown: markdownOptions,
     // VitePress normalizes /demo/ to /demo/index. The separate Vite build
@@ -59,7 +55,7 @@ export default defineConfig(async () => {
         title: LOCALES.zh.title,
         themeConfig: {
           nav: [
-            { text: '指南', link: '/zh/index.html' },
+            { text: '开始使用', link: '/zh/index.html#start' },
             { text: '独立模拟器', link: '/demo/', target: '_self', noIcon: true },
           ],
           outline: { label: '本页目录', level: [2, 3] },
@@ -79,7 +75,7 @@ export default defineConfig(async () => {
         title: LOCALES.en.title,
         themeConfig: {
           nav: [
-            { text: 'Guide', link: '/en/index.html' },
+            { text: 'Get started', link: '/en/index.html#start' },
             { text: 'Standalone simulator', link: '/demo/', target: '_self', noIcon: true },
           ],
           outline: { label: 'On this page', level: [2, 3] },
@@ -88,10 +84,11 @@ export default defineConfig(async () => {
     },
     themeConfig: {
       logo: mark,
-      siteTitle: 'Nowluma',
+      siteTitle: 'NowLuma',
       nav: [
+        { text: '开始使用', link: '/zh/index.html#start' },
         { text: '文档', link: '/zh/index.html' },
-        { text: '下载与安装', link: '/#downloads' },
+        { text: 'English', link: '/en/index.html#start' },
       ],
       sidebar,
       search: {
@@ -114,7 +111,7 @@ export default defineConfig(async () => {
         },
       },
       socialLinks: [{ icon: 'github', link: 'https://github.com/NowLuma/NowLuma' }],
-      footer: { message: 'Nowluma source: GPL-3.0-only · See LICENSE and LICENSING.md' },
+      footer: { message: 'NowLuma · GPL-3.0-only' },
     },
   };
 });

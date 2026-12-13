@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DockerUpdate } from './docker-update';
 import { useActionFeedback } from '@/contexts/ActionFeedbackContext';
 import { useT } from '@/i18n';
 import { useApi } from '@/lib/api';
-import type { UpdateStatus } from '@/types';
+import type { UpdateInfo, UpdateStatus } from '@/types';
 
-export function UpdateInstaller({ version }: { version: string | null }) {
+export function UpdateInstaller({ release }: { release: UpdateInfo | null }) {
+    const version = release?.hasUpdate ? release.latest : null;
     const t = useT();
     const tRef = useRef(t);
 
@@ -124,6 +126,16 @@ export function UpdateInstaller({ version }: { version: string | null }) {
         );
     };
 
+    if (status?.phase === 'unavailable' && status.deployment === 'docker') {
+        if (!release?.latest || (!release.hasUpdate && release.latest !== release.current)) {
+            return null;
+        }
+
+        return (
+            <DockerUpdate key={release.latest} version={release.latest} current={release.current} />
+        );
+    }
+
     if (status?.phase === 'idle' && !version && !error) {
         return null;
     }
@@ -151,7 +163,7 @@ export function UpdateInstaller({ version }: { version: string | null }) {
             )}
             {status?.phase === 'restarting' && (
                 <p className="text-sm">
-                    {t('正在重启，稍后刷新页面。', 'Restarting; refresh the page shortly.')}
+                    {t('正在重启，稍后刷新页面。', 'Restarting. Refresh the page shortly.')}
                 </p>
             )}
             {status?.phase === 'ready' && (
@@ -185,7 +197,7 @@ export function UpdateInstaller({ version }: { version: string | null }) {
                 title={t('重启并更新？', 'Restart and update?')}
                 description={t(
                     '连接将暂时断开，配置与数据保留。',
-                    'The connection drops temporarily; configuration and data are kept.',
+                    'The connection will drop briefly. Configuration and data are kept.',
                 )}
                 confirmText={t('重启更新', 'Restart to update')}
                 cancelText={t('取消', 'Cancel')}

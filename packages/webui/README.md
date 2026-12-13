@@ -5,9 +5,8 @@ status, OneBot configuration, logs, storage, and server settings.
 
 ## Default appearance
 
-New installations and appearance resets use a neutral white accent; light mode
-uses dark ink for readable labels. Existing saved accents and custom colors are
-preserved. Named palettes and the original colored accent options remain
+New installations and appearance resets follow the operating system's light or dark theme. A saved light or dark choice overrides the system until changed in Settings.
+Named palettes and the original colored accent options remain
 available in Settings.
 
 With the default palette, page, card, input, popover and sidebar surfaces remain
@@ -40,8 +39,8 @@ Motion and full/frosted glass are manual choices shared by first setup and
 Settings. The `disableMotion` preference is the single on/off owner; OS/manual
 accessibility reduction remains independent. No FPS sampling changes the UI.
 Older `auto` quality preferences become full glass without overwriting saved
-motion, theme, layout or other settings. OOBE has four stages: notices, access
-password, display effects and account kernel; previews restore the underlying
+motion, theme, layout or other settings. OOBE covers notices, access
+password and display effects; previews restore the underlying
 appearance on exit, and developer replay never persists it.
 
 ## Host appearance integration
@@ -201,7 +200,7 @@ not click delivery. The same-origin, fixed section-message map allows only
 user-requested jumps within the current chapter and preserves the active iframe.
 
 The simulator keeps storage and transport effects isolated to page memory. It
-does not import saved credentials or pre-accept account kernel risks; restarting
+does not import saved credentials or pre-accept account connection risks; restarting
 a chapter restores its declared example baseline, and reloading discards edits.
 
 The chapter fixes both the guide and console language. In the production console,

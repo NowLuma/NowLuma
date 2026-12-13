@@ -105,7 +105,9 @@ function preflight() {
     git('fetch', 'origin', 'main');
     const originMain = read('rev-parse', 'origin/main');
     if (head !== originMain) {
-      fail(`HEAD ${head.slice(0, 12)} is not origin/main ${originMain.slice(0, 12)}; merge and pull first`);
+      fail(
+        `HEAD ${head.slice(0, 12)} is not origin/main ${originMain.slice(0, 12)}; merge and pull first`,
+      );
     }
     if (!noWait) {
       try {
@@ -126,7 +128,9 @@ function printPlan() {
   if (noWait) {
     console.log('  4. stop after the push (--no-wait)');
   } else {
-    console.log('  4. wait for the release workflow, then require a published (not draft) release with SHA256SUMS');
+    console.log(
+      '  4. wait for the release workflow, then require a published (not draft) release with SHA256SUMS',
+    );
   }
 }
 
@@ -134,41 +138,41 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function releaseRun(sha) {
-  const runs = JSON.parse(
-    execFileSync(
-      'gh',
-      ['run', 'list', '--workflow=release.yml', '--limit', '30', '--json', 'headSha,status,conclusion,url'],
-      { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-    ),
-  );
-  return runs.find((run) => run.headSha === sha) ?? null;
+function github(repo, ...args) {
+  const result = spawnSync('gh', [...args, '--repo', repo], { cwd: root, encoding: 'utf8' });
+  if (result.status !== 0) fail(result.stderr?.trim() || result.error?.message || 'gh failed');
+  return JSON.parse(result.stdout);
 }
 
 async function waitForRelease(sha) {
+  // gh may otherwise pick an upstream repository when the checkout has multiple remotes.
+  const repo = read('remote', 'get-url', '--push', 'origin');
   info(`waiting for the release workflow to publish ${tag}; Ctrl-C stops watching, the tag stays`);
   const deadline = Date.now() + 120 * 60 * 1000;
   let last = null;
 
   while (Date.now() < deadline) {
-    let run;
-    try {
-      run = releaseRun(sha);
-    } catch (error) {
-      fail(`gh run list failed: ${error.stderr?.toString().trim() || error.message}`);
-    }
+    const [run] = github(
+      repo,
+      'run',
+      'list',
+      '--workflow=release.yml',
+      '--branch',
+      tag,
+      '--commit',
+      sha,
+      '--limit',
+      '1',
+      '--json',
+      'status,conclusion,url',
+    );
     if (run) {
       last = run;
       if (run.status === 'completed') {
         if (run.conclusion !== 'success') fail(`release workflow ${run.conclusion}: ${run.url}`);
-        const release = JSON.parse(
-          execFileSync('gh', ['release', 'view', tag, '--json', 'isDraft,url,assets'], {
-            cwd: root,
-            encoding: 'utf8',
-            stdio: ['ignore', 'pipe', 'pipe'],
-          }),
-        );
-        if (release.isDraft) fail(`release ${tag} is still a draft after a successful workflow: ${release.url}`);
+        const release = github(repo, 'release', 'view', tag, '--json', 'isDraft,url,assets');
+        if (release.isDraft)
+          fail(`release ${tag} is still a draft after a successful workflow: ${release.url}`);
         if (!release.assets.some((asset) => asset.name === 'SHA256SUMS')) {
           fail(`published release ${tag} has no SHA256SUMS asset: ${release.url}`);
         }
@@ -196,7 +200,9 @@ if (local && local !== head) {
 
 if (dryRun) {
   console.log('[dry-run] would run node tools/ci-check.mjs');
-  console.log(`[dry-run] would ${local ? 'reuse' : 'create'} tag ${tag} at ${head.slice(0, 12)} and push it to origin`);
+  console.log(
+    `[dry-run] would ${local ? 'reuse' : 'create'} tag ${tag} at ${head.slice(0, 12)} and push it to origin`,
+  );
   console.log(
     noWait
       ? '[dry-run] would stop after the push (--no-wait)'
@@ -215,7 +221,9 @@ ok('local checks passed');
 
 const remote = remoteTagSha();
 if (remote && remote !== head) {
-  fail(`origin already has ${tag} at ${remote.slice(0, 12)}, not HEAD ${head.slice(0, 12)}; tags are never moved`);
+  fail(
+    `origin already has ${tag} at ${remote.slice(0, 12)}, not HEAD ${head.slice(0, 12)}; tags are never moved`,
+  );
 }
 if (!local) {
   git('tag', tag, head);

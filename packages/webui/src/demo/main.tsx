@@ -8,6 +8,11 @@ import { APP_NAME } from '@/types';
 const options = parseTutorialOptions(window.location.search);
 const isolation = installDemoIsolation(options);
 const lesson = options.tutorial ? TUTORIAL_LESSONS[options.tutorial] : undefined;
+const browserTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+document.documentElement.classList.toggle('dark', browserTheme === 'dark');
+document.documentElement.classList.toggle('light', browserTheme === 'light');
+document.documentElement.setAttribute('data-theme', browserTheme);
+document.documentElement.style.colorScheme = browserTheme;
 const language = lesson ? options.lang : initialLanguage(window);
 const title = (lang: Language) =>
     `${lesson ? tutorialText(lesson.title, lang) : translator(lang)('控制台示例', 'Console example')} · ${APP_NAME}`;
@@ -18,7 +23,7 @@ const root = document.getElementById('root')!;
 
 void (async () => {
     const { DemoApi } = await import('./api');
-    const api = new DemoApi(lesson ? language : undefined);
+    const api = new DemoApi(lesson ? language : undefined, lesson?.id === 'install-native');
     isolation.attach(api);
 
     if (lesson) {
@@ -35,12 +40,13 @@ void (async () => {
         );
     }
 
-    const [{ createRoot }, { DemoApp }, { prepareTargetAppearance }, { appRouter }] = await Promise.all([
-        import('react-dom/client'),
-        import('./DemoApp'),
-        import('@/appearance/runtime'),
-        import('@/router'),
-    ]);
+    const [{ createRoot }, { DemoApp }, { prepareTargetAppearance }, { appRouter }] =
+        await Promise.all([
+            import('react-dom/client'),
+            import('./DemoApp'),
+            import('@/appearance/runtime'),
+            import('@/router'),
+        ]);
     await prepareTargetAppearance();
     isolation.setNavigate((route) => appRouter.history.push(route));
     createRoot(root).render(

@@ -35,7 +35,8 @@ describe('normalizeAppearance — defaults & coercion', () => {
         });
         expect(a.uiScale).toBe(1.2); // clamped to max
         expect(a.radius).toBe(0); // clamped to min
-        expect(a.mode).toBe('system'); // bad enum → default
+        expect(a.mode).toBe(DEFAULT_APPEARANCE.mode);
+        expect(normalizeAppearance({ mode: 'system' }).mode).toBe('system');
         expect(a.density).toBe('cozy');
     });
 
@@ -56,14 +57,20 @@ describe('normalizeAppearance — defaults & coercion', () => {
             cssVars: { '--primary': '#234567' },
             customCss: 'body { color: inherit; }',
         };
-        const saved = normalizeAppearance({ ...preferences, performanceMode: 'auto', autoLow: true });
+        const saved = normalizeAppearance({
+            ...preferences,
+            performanceMode: 'auto',
+            autoLow: true,
+        });
         expect(saved).toMatchObject({ ...preferences, performanceMode: 'high' });
         expect(saved).not.toHaveProperty('autoLow');
         expect(normalizeAppearance({ ...preferences, performanceMode: 'low' })).toMatchObject({
             ...preferences,
             performanceMode: 'low',
         });
-        expect(normalizeAppearance({ performanceMode: 'turbo', disableMotion: true })).toMatchObject({
+        expect(
+            normalizeAppearance({ performanceMode: 'turbo', disableMotion: true }),
+        ).toMatchObject({
             performanceMode: 'high',
             disableMotion: true,
         });

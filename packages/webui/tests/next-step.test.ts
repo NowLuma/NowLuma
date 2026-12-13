@@ -143,6 +143,28 @@ describe('nextStep — 进程接入状态', () => {
         });
     }
 
+    it('asks for sign-in before connecting a new QQ window with no known account', () => {
+        const window = proc({
+            status: 'available',
+            injected: false,
+            connected: false,
+            loggedIn: false,
+            uin: '',
+            account: null,
+        });
+        expect(nextStep(input({ processList: [window] }))).toMatchObject({
+            id: 'need-login',
+            action: 'refresh-all',
+        });
+        expect(
+            nextStep(
+                input({
+                    processList: [{ ...window, account: { uin: '10003', nickname: 'Work' } }],
+                }),
+            ),
+        ).toMatchObject({ id: 'need-load', action: 'load' });
+    });
+
     it('操作进行中优先于状态推进，且按钮禁用', () => {
         const step = nextStep(input({ pendingOp: 'load' }));
         expect(step.id).toBe('busy');
@@ -365,8 +387,8 @@ describe('nextStep — 连接设置', () => {
         expect(step.id).toBe('ready');
         expect(step.done).toBe(true);
         expect(step.title).not.toContain('机器人已连接');
-        expect(step.hint).toContain('回复由机器人程序负责');
-        expect(step.hint).toContain('核对消息');
+        expect(step.hint).toContain('给机器人发一条消息');
+        expect(step.hint).toContain('运行记录');
     });
 
     it('历史消息整理失败但账号可用时不阻塞', () => {
@@ -387,6 +409,6 @@ describe('nextStep — 连接设置', () => {
             }),
         );
         expect(step.id).toBe('ready');
-        expect(step.hint).toContain('不影响');
+        expect(step.hint).toContain('历史消息整理失败');
     });
 });

@@ -134,8 +134,8 @@ describe('process account labels', () => {
         );
         expect(html).toContain('QQ processes');
         expect(html).toContain('Select process PID 4242, QQ 10001');
-        expect(html).toContain('Detected locally · sign-in unconfirmed');
-        expect(html).toContain('Load Nowluma into this PID');
+        expect(html).toContain('Account detected, waiting for sign-in');
+        expect(html).toContain('check the QQ account and acknowledge the risks');
         expect(html).toContain(
             '读取超时 (E_READ) Showing the last successfully loaded process status.',
         );
@@ -175,7 +175,7 @@ describe('process account labels', () => {
         state.ready = false;
         state.processList = [];
         const markup = renderToStaticMarkup(<ProcessesPage />);
-        expect(markup).not.toContain('未检测到可加载 QQ 主进程');
+        expect(markup).not.toContain('还没找到 QQ');
         expect(markup).toContain('进程列表');
     });
 
@@ -187,7 +187,7 @@ describe('process account labels', () => {
             status: 'online',
         });
         expect(online).toContain('卸载');
-        expect(online).toContain('aria-label="刷新进程 4242 管道状态"');
+        expect(online).toContain('aria-label="刷新进程 4242 连接状态"');
         state.operation = 'unload';
         const busy = renderProcess({
             injected: true,

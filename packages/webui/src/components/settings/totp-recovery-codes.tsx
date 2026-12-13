@@ -20,8 +20,8 @@ export function TotpRecoveryCodes({
         <div className="flex min-w-0 flex-col gap-4">
             <p className="text-sm text-muted-foreground">
                 {t(
-                    '每个恢复码只能用一次。请立刻抄写或保存到离线位置，关闭后将无法再查看。',
-                    'Each recovery code works once. Copy them or save them offline now; they cannot be viewed again after closing.',
+                    '每个恢复码只能使用一次。请现在抄写或保存到离线位置。关闭后无法再次查看。',
+                    'Each recovery code works once. Copy them or save them offline now. They cannot be viewed again after closing.',
                 )}
             </p>
             <ol className="grid min-w-0 gap-2 font-mono text-sm sm:grid-cols-2">
@@ -58,8 +58,8 @@ export function TotpRecoveryCodes({
             {copyError && (
                 <p role="alert" className="text-xs text-destructive">
                     {t(
-                        '复制失败，请选择上方恢复码手动复制。',
-                        'Copy failed; select the recovery codes above to copy them manually.',
+                        '复制失败。请选中上方恢复码手动复制。',
+                        'Copy failed. Select the recovery codes above to copy them manually.',
                     )}
                 </p>
             )}

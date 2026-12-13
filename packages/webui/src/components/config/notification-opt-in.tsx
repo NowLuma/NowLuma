@@ -161,7 +161,7 @@ export function NotificationOptIn({ selectedIds, onChange }: NotificationOptInPr
                     ) : total === 0 ? (
                         <p className="text-xs text-muted-foreground">
                             {t(
-                                '还没有全局渠道——先到「设置 → 通知」添加。',
+                                '还没有全局渠道。先到「设置 → 通知」添加。',
                                 'No global notification channels yet. Add one in Settings → Notifications.',
                             )}
                         </p>

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Preserve the CI entry point while VitePress owns parsing, rendering and search.
-import { copyFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vitepress';
@@ -13,6 +14,9 @@ export async function buildSite({ outDir = path.join(ROOT, '_site') } = {}) {
       copyFile(path.join(ROOT, 'deploy', name), path.join(outDir, name)),
     ),
   );
+  const manager = await readFile(path.join(ROOT, 'deploy/manage.sh'));
+  const digest = createHash('sha256').update(manager).digest('hex');
+  await writeFile(path.join(outDir, 'manage.sh.sha256'), `${digest}  manage.sh\n`);
 }
 
 const invokedDirectly =

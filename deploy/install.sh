@@ -9,6 +9,7 @@ case ${BASH_SOURCE[0]} in
 esac
 MODE=published
 MODE_SELECTED=0
+UPDATE=0
 VERSION=''
 ASSET_BASE=https://nowluma.github.io/NowLuma
 HUB_REPOSITORY=wsxyt/nowluma
@@ -54,6 +55,18 @@ download() {
     command -v curl >/dev/null || fail '下载需要 curl。' 'curl is required to download files.'
     curl -q --proto '=https' --proto-redir '=https' --fail --show-error --silent --location --retry 2 --output "$2" "$1" && [[ -s $2 ]]
 }
+download_verified_manager() {
+    local target=$1 checksum_file="$1.sha256" line expected actual
+    download "$ASSET_BASE/manage.sh" "$target" &&
+        download "$ASSET_BASE/manage.sh.sha256" "$checksum_file" || return 1
+    line=$(<"$checksum_file")
+    rm -f -- "$checksum_file"
+    [[ $line =~ ^([a-f0-9]{64})[[:space:]]+manage\.sh$ ]] || return 1
+    expected=${BASH_REMATCH[1]}
+    actual=$(sha256sum -- "$target") || return 1
+    [[ ${actual%% *} == "$expected" && $(head -n 1 "$target") == '#!/usr/bin/env bash' ]] &&
+        grep -Fxq '# Nowluma management CLI' "$target" && bash -n "$target"
+}
 valid_version() { [[ $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ && ${#1} -le 128 ]]; }
 read_env() {
     [[ ! -f .env ]] || awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); sub(/\r$/, ""); value=$0 } END { print value }' .env
@@ -69,6 +82,7 @@ service_property() {
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --update) UPDATE=1; shift ;;
         --docker|--native)
             [[ $MODE_SELECTED == 0 ]] || { echo 'Choose only one mode: --docker or --native' >&2; exit 2; }
             MODE=${1#--}; MODE_SELECTED=1; shift ;;
@@ -79,13 +93,17 @@ while [[ $# -gt 0 ]]; do
             shift 2 ;;
         --directory) [[ $# -ge 2 ]] || { echo '--directory requires a path' >&2; exit 2; }; RELEASE_DIR=$2; shift 2 ;;
         --lang) [[ $# -ge 2 && $2 =~ ^(zh|en)$ ]] || { echo '--lang zh|en' >&2; exit 2; }; LANGUAGE=$2; shift 2 ;;
-        -h|--help) printf '%s\n' 'Nowluma: bash install.sh [--version VERSION | --docker | --native --directory PATH] [--lang zh|en]' \
+        -h|--help) printf '%s\n' 'Nowluma: bash install.sh [--update] [--version VERSION | --docker | --native --directory PATH] [--lang zh|en]' \
+            '--update upgrades the management script and Docker image in an existing installation.' \
             '--docker builds from this source checkout. New image installs default to the published latest image and pin its digest.'; exit 0 ;;
         *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
     esac
 done
 [[ $MODE == published || -z $VERSION ]] || { echo '--version cannot be combined with --docker or --native' >&2; exit 2; }
-if [[ -z $LANGUAGE ]]; then
+[[ $UPDATE == 0 || $MODE == published ]] || { echo '--update requires a Docker image deployment' >&2; exit 2; }
+if [[ $UPDATE == 1 ]]; then
+    LANGUAGE=${LANGUAGE:-${NOWLUMA_LANG:-}}
+elif [[ -z $LANGUAGE ]]; then
     printf '\nNowluma — 1. 简体中文  2. English\n' >&2
     while true; do
         printf 'Language / 语言 [1]: ' >&2
@@ -93,7 +111,7 @@ if [[ -z $LANGUAGE ]]; then
         case "${ANSWER:-1}" in 1|zh|zh-CN) LANGUAGE=zh; break ;; 2|en) LANGUAGE=en; break ;; esac
     done
 fi
-msg '\nNowluma 安装向导' '\nNowluma installation wizard'
+if [[ $UPDATE == 0 ]]; then msg '\nNowluma 安装向导' '\nNowluma installation wizard'; fi
 [[ $(uname -s) == Linux ]] || fail '此安装脚本用于 Linux。Windows 请使用一键运行 exe。' 'This installer is for Linux. Use the one-click exe on Windows.'
 
 if [[ $MODE == native ]]; then
@@ -113,7 +131,64 @@ if [[ $MODE == docker ]]; then
         fail '--docker 只能在完整源码目录中使用。' '--docker requires a complete source checkout.'
 fi
 
+registration_dir="${XDG_CONFIG_HOME:-$HOME/.config}/nowluma"
+use_sudo_docker() {
+    if [[ $(id -u) != 0 ]] && command -v sudo >/dev/null &&
+        [[ $(sudo docker context show) == default ]] && sudo docker info >/dev/null; then
+        DOCKER=(sudo docker)
+        SUDO_MANAGE=1
+        return 0
+    fi
+    return 1
+}
+
+# Only use the current user's registration and the matching Compose project.
+# A stopped deployment may have no container left after `compose down`.
+locate_deployment() {
+    local registration="$registration_dir/deployment" selected='' privilege='' projects entry dir
+    if [[ -e $registration || -L $registration ]]; then
+        [[ -f $registration && ! -L $registration ]] &&
+            { IFS= read -r selected && IFS= read -r privilege; } < "$registration" &&
+            [[ $selected == /* && ( $privilege == user || $privilege == sudo ) ]] ||
+            fail '请检查 nowluma 的安装记录。' 'Check the nowluma deployment registration.'
+    fi
+    if [[ $privilege == sudo ]]; then
+        DOCKER=(sudo docker)
+        SUDO_MANAGE=1
+    elif [[ -z $privilege && -z ${DOCKER_HOST:-}${DOCKER_CONTEXT:-} && $(docker context show) == default ]] &&
+        ! docker info >/dev/null 2>&1; then
+        use_sudo_docker || fail '请检查 Docker 服务和当前用户权限。' 'Check Docker and your permissions.'
+    fi
+    "${DOCKER[@]}" compose version >/dev/null || fail '升级需要 Docker Compose v2。' 'Docker Compose v2 is required for upgrades.'
+    projects=$("${DOCKER[@]}" ps -a --filter label=com.docker.compose.project=nowluma \
+        --filter label=com.docker.compose.service=nowluma \
+        --format '{{.ID}} {{.Label "com.docker.compose.project.working_dir"}}') ||
+        fail '读取 Docker 部署信息失败。' 'Could not read the Docker deployment.'
+    while IFS= read -r entry; do
+        [[ -n $entry ]] || continue
+        dir=${entry#* }
+        [[ $dir == /* && -d $dir ]] ||
+            fail '请在原安装服务器上运行升级命令。' 'Run the upgrade on the original installation host.'
+        [[ -z $selected || $dir -ef $selected ]] ||
+            fail '安装记录与 Docker 部署目录冲突，已停止升级。' 'Conflicting deployment directories. Upgrade stopped.'
+        selected=$dir
+    done <<< "$projects"
+    if [[ -z $selected ]]; then
+        for dir in "$PWD/deploy" "$PWD" "$HOME/Nowluma/deploy"; do
+            compose_assets "$dir" && [[ -f $dir/.env && ! -f $dir/docker/Dockerfile ]] || continue
+            [[ -z $selected || $dir -ef $selected ]] ||
+                fail '找到多个安装目录，已停止升级。' 'Multiple installations found. Upgrade stopped.'
+            selected=$dir
+        done
+    fi
+    [[ -n $selected && ! -L $selected && -f $selected/.env && ! -L $selected/.env &&
+       ! -f $selected/docker/Dockerfile ]] && compose_assets "$selected" ||
+        fail '请在原安装目录中运行升级命令。' 'Run the upgrade from the original installation directory.'
+    SCRIPT_DIR="$(cd -- "$selected" && pwd)"
+}
+
 cancel() { msg '已取消安装。' 'Installation cancelled.'; exit 0; }
+prepare_installation() {
 if ! command -v docker >/dev/null 2>&1; then
     if [[ -n ${DOCKER_HOST:-}${DOCKER_CONTEXT:-} || $(service_property LoadState) == loaded ]] ||
         test -S /var/run/docker.sock || test -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/docker.sock"; then
@@ -148,15 +223,6 @@ else
     msg '已检测到 Docker，保留已有 Docker 和镜像源设置。' 'Docker detected; keeping its existing configuration and mirrors.'
 fi
 
-use_sudo_docker() {
-    if [[ $(id -u) != 0 ]] && command -v sudo >/dev/null &&
-        [[ $(sudo docker context show) == default ]] && sudo docker info >/dev/null; then
-        DOCKER=(sudo docker)
-        SUDO_MANAGE=1
-        return 0
-    fi
-    return 1
-}
 if ! docker_error=$(docker info 2>&1); then
     docker_context=$(docker context show) || fail '无法读取 Docker 上下文，请先修复 Docker 配置。' 'Could not read the Docker context. Fix Docker configuration first.'
     if [[ -n ${DOCKER_HOST:-}${DOCKER_CONTEXT:-} || $docker_context != default ]]; then
@@ -215,14 +281,21 @@ if [[ $MODE == published ]]; then
         SCRIPT_DIR=$STAGED_DEPLOY
     fi
 fi
+}
+
+if [[ $UPDATE == 1 ]]; then locate_deployment; else prepare_installation; fi
 cd "$SCRIPT_DIR"
 [[ ! -L .env && ( ! -e .env || -f .env ) ]] || fail '.env 必须是普通文件，不能是符号链接。' '.env must be a regular file, not a symbolic link.'
+if [[ $UPDATE == 1 ]]; then
+    LANGUAGE=${LANGUAGE:-$(read_env NOWLUMA_LANG)}
+    msg '正在升级 %s' 'Upgrading %s' "$SCRIPT_DIR"
+fi
 image=$(read_env NOWLUMA_IMAGE)
 if [[ $MODE_SELECTED == 1 && -n $image ]]; then
     fail '此目录已保存镜像版本。--docker 不会把现有镜像部署切换为源码构建。' 'This deployment has a saved image. --docker will not switch an existing image deployment to a source build.'
 fi
 if [[ -f .env ]]; then
-    if [[ -n $VERSION && ${image#docker.io/} != "$HUB_REPOSITORY:$VERSION" ]]; then
+    if [[ $UPDATE == 0 && -n $VERSION && ${image#docker.io/} != "$HUB_REPOSITORY:$VERSION" ]]; then
         fail '已有设置不会被覆盖。请使用已保存的版本或按升级说明操作。' 'Existing settings will not be overwritten. Use the saved version or follow the upgrade instructions.'
     fi
     if [[ -z $image && $MODE == published ]]; then
@@ -299,23 +372,21 @@ fi
 
 if [[ -n $STAGED_DEPLOY ]]; then
     msg '正在下载部署文件……' 'Downloading deployment files…'
-    for file in docker-compose.yml manage.sh; do
-        download "$ASSET_BASE/$file" "$SCRIPT_DIR/$file" ||
-            fail '下载部署文件失败，未启动 Nowluma。' 'Deployment download failed; Nowluma was not started.'
-    done
-    if [[ $(head -n 1 manage.sh) != '#!/usr/bin/env bash' ]] || ! bash -n manage.sh ||
-        ! NOWLUMA_IMAGE="$image" "${DOCKER[@]}" compose -f "$SCRIPT_DIR/docker-compose.yml" config --quiet; then
+    download "$ASSET_BASE/docker-compose.yml" "$SCRIPT_DIR/docker-compose.yml" ||
+        fail '下载部署文件失败，未启动 Nowluma。' 'Deployment download failed; Nowluma was not started.'
+    download_verified_manager "$SCRIPT_DIR/manage.sh" ||
+        fail '管理脚本下载或校验失败。' 'Management script download or verification failed.'
+    chmod 0755 "$SCRIPT_DIR/manage.sh"
+    if ! NOWLUMA_IMAGE="$image" "${DOCKER[@]}" compose -f "$SCRIPT_DIR/docker-compose.yml" config --quiet; then
         fail '下载的部署文件无效，未启动 Nowluma。' 'Downloaded deployment files are invalid; Nowluma was not started.'
     fi
 fi
 
 manager="$SCRIPT_DIR/manage.sh"
-if ! grep -Fxq '# Nowluma management CLI' "$manager"; then
-    # Keep the old file for rollback; the CLI can operate on its directory.
+if [[ $MODE == published && -z $STAGED_DEPLOY ]] || ! grep -Fxq '# Nowluma management CLI' "$manager"; then
     [[ -n $TEMPORARY ]] || TEMPORARY=$(mktemp -d)
     manager="$TEMPORARY/manage.sh"
-    download "$ASSET_BASE/manage.sh" "$manager" && bash -n "$manager" &&
-        grep -Fxq '# Nowluma management CLI' "$manager" ||
+    download_verified_manager "$manager" ||
         fail '未取得新版管理命令，原部署未被修改。' 'Could not obtain the new manager; the existing deployment was not changed.'
 fi
 privilege=user; [[ $SUDO_MANAGE == 0 ]] || privilege=sudo
@@ -332,23 +403,6 @@ if [[ -n $STAGED_DEPLOY ]]; then
     STAGED_DEPLOY=''
     SCRIPT_DIR="$install_dir/deploy"
     cd "$SCRIPT_DIR"
-    start_action=start
-fi
-
-if [[ -n $image ]]; then
-    start_action=${start_action:-update}
-else
-    msg '首次构建会下载 Node、QQ 和依赖，请等待启动检查完成。' 'The first source build downloads Node, QQ and dependencies. Please wait for the startup check.'
-fi
-started_at=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
-if run_manage "${start_action:-start}"; then
-    :
-else
-    status=$?
-    if [[ $status != 3 ]]; then
-        msg '启动失败，数据已保留。请运行 manage.sh logs 查看原因。' 'Startup failed; data is preserved. Run manage.sh logs for details.' >&2
-    fi
-    exit "$status"
 fi
 
 # Install the same manager for CLI use without embedding a user's writable
@@ -362,20 +416,39 @@ if [[ -e $cli || -L $cli ]]; then
     [[ -f $cli && ! -L $cli ]] && grep -Fxq '# Nowluma management CLI' "$cli" ||
         fail '已有同名命令，不会覆盖。可用 NOWLUMA_BIN_DIR 选择其他目录。' 'An unrelated nowluma command already exists. Choose another directory with NOWLUMA_BIN_DIR.'
 fi
-install -T -m 0755 -- "$manager" "$cli"
-registration_dir="${XDG_CONFIG_HOME:-$HOME/.config}/nowluma"
 mkdir -p -- "$registration_dir"
 [[ ! -L $registration_dir/deployment && ( ! -e $registration_dir/deployment || -f $registration_dir/deployment ) ]] ||
     fail '管理命令配置不是普通文件。' 'The CLI registration is not a regular file.'
 ENV_TEMP=$(mktemp "$registration_dir/.deployment.XXXXXXXX")
 printf '%s\n%s\n' "$SCRIPT_DIR" "$privilege" > "$ENV_TEMP"
+if [[ $MODE == published ]]; then
+    run_manage --install-cli "$cli"
+else
+    install -T -m 0755 -- "$manager" "$cli"
+fi
 mv -fT -- "$ENV_TEMP" "$registration_dir/deployment"
 ENV_TEMP=''
+if [[ :$PATH: != *":$bin_dir:"* ]]; then
+    msg '将命令目录加入当前终端 PATH：' 'Add the command directory to this shell’s PATH:'
+    printf 'export PATH=%q:"$PATH"\n' "$bin_dir"
+fi
+if [[ $UPDATE == 1 ]]; then
+    run_manage update ${VERSION:+"$VERSION"}
+    msg '升级完成。下次直接运行 nowluma update。' 'Upgrade complete. Next time, run nowluma update.'
+    exit 0
+fi
+if [[ -z $image ]]; then
+    msg '首次构建会下载 Node、QQ 和依赖，请等待启动检查完成。' 'The first source build downloads Node, QQ and dependencies. Please wait for the startup check.'
+fi
+started_at=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+if ! run_manage start; then
+    fail '启动失败，数据已保留。请运行 nowluma logs 查看原因。' 'Startup failed; data is preserved. Run nowluma logs for details.'
+fi
 compose() { NOWLUMA_IMAGE=${image:-nowluma:local} "${DOCKER[@]}" compose -f "$SCRIPT_DIR/docker-compose.yml" "$@"; }
 initial_password=$(compose logs --no-color --since "$started_at" nowluma 2>/dev/null | sed -n 's/.*initial credentials: user=admin password=\([a-f0-9]\{16\}\).*/\1/p' | tail -1) || initial_password=''
 msg '\nNowluma 已启动。' '\nNowluma is running.'
 if [[ -n $initial_password ]]; then msg '控制台初始密码：%s' 'Initial console password: %s' "$initial_password";
-else msg '控制台密码保持不变；首次凭据可在 manage.sh logs 中查看。' 'Your console password is unchanged; first-run credentials are available in manage.sh logs.'; fi
+else msg '控制台密码保持不变。运行 nowluma logs 查看首次登录信息。' 'Your console password is unchanged. Run nowluma logs to see the initial sign-in details.'; fi
 published_port=$(compose port nowluma 5099 2>/dev/null | head -1 | awk -F: '{print $NF}') || published_port=''
 [[ ! $published_port =~ ^[1-9][0-9]{0,4}$ ]] || webui_port=$published_port
 host=127.0.0.1
@@ -385,10 +458,6 @@ msg '控制台地址：http://%s:%s' 'Console: http://%s:%s' "$host" "$webui_por
 msg '登录控制台后完成首次设置，点“打开 QQ 桌面”扫码，不需要额外 VNC 密码。' 'Complete console setup, then click “Open QQ desktop” and scan. No extra VNC password is required.'
 msg '在 QQ 设置中勾选自动登录。服务重启会保留相同 QQ 用户目录。' 'Enable automatic login in QQ. Restarts reuse the same QQ HOME.'
 msg '安装目录：%s' 'Installation directory: %s' "$(dirname "$SCRIPT_DIR")"
-if [[ :$PATH: != *":$bin_dir:"* ]]; then
-    msg '将命令目录加入当前终端 PATH：' 'Add the command directory to this shell’s PATH:'
-    printf 'export PATH=%q:"$PATH"\n' "$bin_dir"
-fi
 msg '管理面板：nowluma。也可直接运行 nowluma doctor、nowluma logs 或 nowluma restart。' \
     'Management menu: nowluma. Or run nowluma doctor, nowluma logs or nowluma restart.'
 if [[ ${console_bind:-} == 0.0.0.0 ]]; then

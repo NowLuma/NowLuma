@@ -97,6 +97,10 @@ export default defineConfig([
         },
     },
     {
+        files: ['docs/.vitepress/theme/index.mjs'],
+        languageOptions: { globals: globals.browser },
+    },
+    {
         files: ['packages/webui/src/**/*.{ts,tsx}', 'packages/ui/src/**/*.{ts,tsx}'],
         extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
         languageOptions: {

@@ -90,7 +90,7 @@ export function DeploymentDiagnostics() {
                 {resources.systemInfo.error && (
                     <p role="alert" className="text-xs text-destructive">
                         {t(
-                            `${resources.systemInfo.error}；以下是上次读取结果。`,
+                            `${resources.systemInfo.error}。以下是上次读取结果。`,
                             `${resources.systemInfo.error} Showing the last available results.`,
                         )}
                     </p>
@@ -130,8 +130,8 @@ export function DeploymentDiagnostics() {
                     </summary>
                     <p className="max-w-prose leading-relaxed">
                         {t(
-                            'QQ 自动登录由客户端保存到用户目录。Docker 需保留整个 HOME 卷，不要用 down -v 重启；原生 QQ 目录取决于 QQ 进程的用户环境。复制诊断不包含令牌、密码或 QQ 登录库。',
-                            'The QQ client stores automatic sign-in data in the user directory. In Docker, keep the entire HOME volume; do not use down -v to restart. In native deployments, the QQ directory depends on the QQ process user environment. Copied diagnostics do not include tokens, passwords, or the QQ login database.',
+                            'QQ 自动登录数据保存在用户目录。Docker 部署要保留整个 HOME 卷。用 docker compose down 重启，加 -v 会删除卷数据。原生部署的 QQ 目录取决于启动 QQ 进程的用户环境。诊断副本包含运行模式和目录路径。',
+                            'The QQ client stores automatic sign-in data in the user directory. In Docker, keep the entire HOME volume. Restart with docker compose down. Adding -v deletes the volume data. In native deployments, the QQ directory depends on the user environment of the QQ process. The diagnostics copy contains the run mode and directory paths.',
                         )}
                     </p>
                 </details>

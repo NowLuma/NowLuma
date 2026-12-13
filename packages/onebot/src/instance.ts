@@ -1,3 +1,4 @@
+import { channel } from 'node:diagnostics_channel';
 import { APP_VERSION } from '@nowluma/common/version';
 import { createLogger, type Logger } from '@nowluma/common/logger';
 import type { BridgeInterface } from '@nowluma/core/bridge-interface';
@@ -45,6 +46,7 @@ import { sameSelfSentMessage, selfSentEventKey, SELF_SENT_ECHO_WINDOW_MS } from 
 import type { ApiResponse, JsonObject, JsonValue, MessageMeta, OneBotConfig } from './types';
 
 const moduleLog = createLogger('Event');
+const incomingMessage = channel('nowluma.onebot.message.received');
 
 export class OneBotInstance {
     readonly uin: string;
@@ -447,6 +449,10 @@ export class OneBotInstance {
         // synthetic event here would produce a second, less accurate "received"
         // line whose private user_id points at the bot itself.
         if (source === 'bridge') {
+            // Count once before adapter fan-out. Never pass message data to subscribers.
+            if (event.post_type === 'message' && incomingMessage.hasSubscribers) {
+                incomingMessage.publish(undefined);
+            }
             await this.logReceivedMessage(event);
         }
 

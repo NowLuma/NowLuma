@@ -175,20 +175,20 @@ function render(language: Language) {
 describe('OverviewPage localization', () => {
     it('retains the established Chinese workspace copy and uptime', () => {
         const html = render('zh');
-        expect(html).toContain('从会话，到结果');
+        expect(html).toContain('连接概览');
         expect(html).toContain('已登录会话');
         expect(html).toContain('服务在线');
         expect(html).toContain('1 天 1 时 3 分');
         expect(html).toContain('预计剩余 2 分钟');
         expect(html).toContain('已处理 1,000 / 2,000 条');
-        expect(html).toContain('Nowluma 进程：1 时');
+        expect(html).toContain('NowLuma 进程：1 时');
     });
 
     it('renders English status, controls and formatting while preserving identities and raw errors', () => {
         const html = render('en');
 
         for (const label of [
-            'From session to results',
+            'Connection overview',
             'Edit layout',
             'Signed-in sessions',
             'Console connection',

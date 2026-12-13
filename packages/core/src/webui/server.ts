@@ -4,6 +4,8 @@ import { resolveWebuiTarget } from '@nowluma/common/webui-target';
 import { registerKernelRoutes } from '../kernel-routes';
 import type { KernelPolicyStore } from '../kernel-policy';
 import { registerStaticFrontend } from './static-frontend';
+import { createTelemetry } from '../telemetry';
+
 import type { HookManager, HookProcessInfo } from '@nowluma/bridge';
 import {
     clearManagedLogs,
@@ -339,6 +341,11 @@ export async function initWebUI(
     }
 
     const app = new Hono();
+    const privacyAvailable = loadAgreements().docs.some(
+        (doc) => doc.id === 'privacy' && doc.text.trim(),
+    );
+    const telemetry = createTelemetry(!consentGatePending && privacyAvailable);
+    app.use('*', telemetry.middleware);
     const sessionTokens = new WebuiSessions();
     const shutdownStreams = new AbortController();
     const sseResponse = createSseResponder(shutdownStreams.signal, (c, channel) =>
@@ -391,9 +398,7 @@ export async function initWebUI(
     app.use('/api/*', async (c, next) => {
         const reqPath = c.req.path;
 
-        // `/api/ui/public` serves the cosmetic appearance subset to the
-        // pre-auth login page, so it must skip the bearer check. It exposes
-        // nothing sensitive (no layout, no secrets) — see ui-config.ts.
+        // `/api/ui/public` exposes the login page's cosmetic appearance subset.
         if (
             reqPath === '/api/login' ||
             reqPath === '/api/ui/public' ||
@@ -861,6 +866,9 @@ export async function initWebUI(
         }
 
         consentGatePending = false; // unlock the rest of the API for this process
+        if (privacyAvailable) {
+            telemetry.acceptConsent();
+        }
         log.info('agreements consent recorded (version=%s)', version);
         return c.json({ success: true, version });
     });
@@ -941,6 +949,8 @@ export async function initWebUI(
         setAvatarSessionCookie(c, token, listener.tlsEnabled === true);
         return c.json({ status: 'running' });
     });
+
+    app.route('/api/telemetry', telemetry.routes);
 
     const updater = await createUpdateService(
         listener.restart ? listener.updateRoot : undefined,
@@ -1557,6 +1567,7 @@ export async function initWebUI(
         port: finalPort,
         async stop() {
             clearInterval(tokenJanitor);
+            await telemetry.close();
             shutdownStreams.abort();
             sessionTokens.clear();
             desktop.stop();

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
@@ -82,6 +82,56 @@ describe('moved route groups stay behind the WebUI guards', () => {
             action: 'send_msg',
         });
         expect(invoke.status).toBe(401);
+    });
+
+    it('keeps reporting off before consent and persists an authenticated opt-out across restarts', async () => {
+        server = await initWebUI(5099, {} as OneBotManager);
+        expect((await call('/api/telemetry')).status).toBe(401);
+        expect(existsSync('config/telemetry-id')).toBe(false);
+        expect((await call('/api/telemetry', '', { enabled: true })).status).toBe(401);
+        const token = await login();
+        expect((await call('/api/telemetry', token)).status).toBe(403);
+        expect((await call('/api/telemetry', 'invalid-token')).status).toBe(401);
+        expect((await call('/api/telemetry', token, { enabled: true })).status).toBe(403);
+        await acceptConsent(token);
+        expect((await call('/api/telemetry')).status).toBe(401);
+        const authenticated = await call('/api/telemetry', token);
+        const identity = (await authenticated.json()) as { installationId: string };
+        expect(identity.installationId).toMatch(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i);
+        expect((await call('/api/telemetry', token, { enabled: 'false' })).status).toBe(400);
+        const saved = await call('/api/telemetry', token, { enabled: false });
+        expect(await saved.json()).toMatchObject({
+            enabled: false,
+            dsn: null,
+            installationId: null,
+        });
+        await server.stop();
+        server = await initWebUI(5099, {} as OneBotManager);
+        const resumed = await login();
+        expect(await (await call('/api/telemetry', resumed)).json()).toMatchObject({
+            enabled: false,
+            dsn: null,
+            installationId: null,
+        });
+        const restored = await call('/api/telemetry', resumed, { enabled: true });
+        expect(await restored.json()).toMatchObject({
+            enabled: true,
+            installationId: identity.installationId,
+        });
+    });
+
+    it('keeps opt-out available when the installation ID is damaged', async () => {
+        server = await initWebUI(5099, {} as OneBotManager);
+        const token = await login();
+        mkdirSync('config', { recursive: true });
+        writeFileSync('config/telemetry-id', 'not-a-uuid');
+        await acceptConsent(token);
+        expect(await (await call('/api/telemetry', token)).json()).toMatchObject({
+            installationId: null,
+            dsn: null,
+        });
+        const saved = await call('/api/telemetry', token, { enabled: false });
+        expect(await saved.json()).toMatchObject({ enabled: false });
     });
 
     it('applies the consent gate to moved routes, then serves them after consent', async () => {

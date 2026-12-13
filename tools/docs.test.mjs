@@ -42,6 +42,27 @@ test('sources use real VitePress frontmatter, links, images and coverage', async
   assert.deepEqual(await checkSources(), []);
 });
 
+test('tutorial screenshots use matching landscape viewports in both themes', () => {
+  const directory = new URL('../docs/content/public/images/tutorials/', import.meta.url);
+  const header = Buffer.alloc(24);
+  function dimensions(name) {
+    const fd = fs.openSync(new URL(name, directory), 'r');
+    try {
+      assert.equal(fs.readSync(fd, header), header.length, name);
+      assert.equal(header.toString('ascii', 12, 16), 'IHDR', name);
+      return [header.readUInt32BE(16), header.readUInt32BE(20)];
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+  for (const file of fs.readdirSync(directory)) {
+    if (!file.endsWith('.png') || file.endsWith('-dark.png')) continue;
+    const [width, height] = dimensions(file);
+    assert.ok(width / height >= 1.5 && width / height <= 2, `${file}: ${width}x${height}`);
+    assert.deepEqual(dimensions(file.replace(/\.png$/, '-dark.png')), [width, height], file);
+  }
+});
+
 test('published hash URLs coexist with native VitePress heading anchors', async () => {
   const documents = await readDocuments();
   const anchors = documents.get('zh/onebot-config.md').anchors;
@@ -107,13 +128,38 @@ test(
     t.after(() => fs.rmSync(outDir, { recursive: true, force: true }));
     await buildSite({ outDir });
     assert.deepEqual(checkSite({ outDir }), []);
+    const landingHtml = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
+    assert.match(landingHtml, /overview-dark\.png/);
+    assert.match(landingHtml, /prefers-color-scheme: dark/);
+    assert.match(fs.readFileSync(path.join(outDir, 'zh/index.html'), 'utf8'), /overview-dark\.png/);
+    for (const asset of fs
+      .readdirSync(new URL('../docs/content/public/images/tutorials/', import.meta.url))
+      .filter((file) => file.endsWith('.png') && !file.endsWith('-dark.png'))) {
+      assert.ok(
+        fs.existsSync(path.join(outDir, 'images/tutorials', asset.replace(/\.png$/, '-dark.png'))),
+        `missing dark image for ${asset}`,
+      );
+    }
     const installer = path.join(outDir, 'install.sh');
     const originalInstaller = fs.readFileSync(installer);
     fs.rmSync(installer);
     assert.ok(checkSite({ outDir }).includes('missing hosted deployment file install.sh'));
     fs.writeFileSync(installer, '<html>Not found</html>');
-    assert.ok(checkSite({ outDir }).includes('hosted deployment file differs from deploy/install.sh'));
+    assert.ok(
+      checkSite({ outDir }).includes('hosted deployment file differs from deploy/install.sh'),
+    );
     fs.writeFileSync(installer, originalInstaller);
+    const checksum = path.join(outDir, 'manage.sh.sha256');
+    const originalChecksum = fs.readFileSync(checksum);
+    fs.rmSync(checksum);
+    assert.ok(checkSite({ outDir }).includes('missing hosted deployment file manage.sh.sha256'));
+    fs.writeFileSync(checksum, '0'.repeat(64) + '  manage.sh\n');
+    assert.ok(
+      checkSite({ outDir }).includes(
+        'hosted deployment file differs from deploy/manage.sh checksum',
+      ),
+    );
+    fs.writeFileSync(checksum, originalChecksum);
     assert.ok(
       checkSite({ outDir, withDemo: true }).some((problem) => problem.includes('demo route')),
     );

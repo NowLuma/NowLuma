@@ -204,8 +204,8 @@ export function AppLayout() {
                         <>
                             <p>
                                 {t(
-                                    `进程 ${unloadFailedAlert.pid} 的 Nowluma DLL 卸载失败。`,
-                                    `Could not unload the Nowluma DLL from process ${unloadFailedAlert.pid}.`,
+                                    `进程 ${unloadFailedAlert.pid} 的 NowLuma DLL 卸载失败。`,
+                                    `Could not unload the NowLuma DLL from process ${unloadFailedAlert.pid}.`,
                                 )}
                             </p>
                             <p className="mt-2 text-sm">{unloadFailedAlert.error}</p>

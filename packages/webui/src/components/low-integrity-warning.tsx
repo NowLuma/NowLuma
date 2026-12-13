@@ -83,8 +83,8 @@ export function LowIntegrityWarning({ lowIntegrity }: { lowIntegrity: boolean })
                 </p>
                 <p className="text-xs text-muted-foreground">
                     {t(
-                        '临时关闭仅对当前标签页会话有效；永久关闭保存在此浏览器。',
-                        'Temporary dismissal only applies to this tab session; permanent dismissal is saved in this browser.',
+                        '临时关闭后，下次打开新标签页时还会提醒。永久关闭会记在此浏览器里。',
+                        'Turn off for now hides this reminder in the current tab. Turn off permanently saves your choice in this browser.',
                     )}
                 </p>
                 {error && (

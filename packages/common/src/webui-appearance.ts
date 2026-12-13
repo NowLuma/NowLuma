@@ -119,10 +119,10 @@ export const DEFAULT_BACKGROUND: UiBackground = {
     imageVersion: 0,
 };
 
-/** Neutral white/light base with a white dark-mode primary. Purple accents stay
- *  selectable in the frontend catalogue; saved preferences override these. */
+/** Neutral base follows the user's OS theme; saved light/dark choices still override it. */
 export const DEFAULT_APPEARANCE: UiAppearance = {
     mode: 'system',
+
     accentMode: 'preset',
     accentPreset: 'neutral',
     accentCustom: '#111111',

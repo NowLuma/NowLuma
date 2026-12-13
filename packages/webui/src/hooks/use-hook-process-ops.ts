@@ -38,12 +38,8 @@ interface KindMessages {
 const KIND_MESSAGES: Record<HookProcessOpKind, KindMessages> = {
     load: {
         start: (pid, t) =>
-            t(`正在向进程 ${pid} 加载 Nowluma…`, `Loading Nowluma into process ${pid}…`),
-        ok: (pid, t) =>
-            t(
-                `已向进程 ${pid} 注入 Nowluma，等待管道连接…`,
-                `Nowluma loaded into process ${pid}. Waiting for the pipe to connect…`,
-            ),
+            t(`正在向进程 ${pid} 加载 NowLuma…`, `Loading NowLuma into process ${pid}…`),
+        ok: (pid, t) => t(`已为进程 ${pid} 加载 NowLuma`, `NowLuma loaded for process ${pid}`),
         errorTitle: (t) => t('加载失败', 'Load failed'),
     },
     unload: {
@@ -53,9 +49,9 @@ const KIND_MESSAGES: Record<HookProcessOpKind, KindMessages> = {
     },
     refresh: {
         start: (pid, t) =>
-            t(`正在刷新进程 ${pid} 的管道状态…`, `Refreshing pipe status for process ${pid}…`),
+            t(`正在刷新进程 ${pid} 的连接…`, `Refreshing the connection for process ${pid}…`),
         ok: (pid, t) =>
-            t(`已刷新进程 ${pid} 的管道状态`, `Refreshed pipe status for process ${pid}`),
+            t(`已刷新进程 ${pid} 的连接`, `Refreshed the connection for process ${pid}`),
         errorTitle: (t) => t('刷新失败', 'Refresh failed'),
     },
 };

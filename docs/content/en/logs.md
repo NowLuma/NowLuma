@@ -1,82 +1,90 @@
 ---
-title: Run log
-description: Live log stream, four presets, level filters, search, highlight rules, server log level, TRACE warning, export and clearing.
+title: Logs
+description: Live logs, four view presets, level filters, search, highlight rules, server log level, TRACE warning, export and clearing.
 tutorial: logs
 ---
 
-# Run log
+# Logs
 
-Filter or search the live log, then read the full error before changing settings.
+Open **Logs** (`/logs`). The page heading is **Runtime logs**. Read the error first, then use filters and search to narrow it down.
 
 ![Run log stream with level and search filters](/images/tutorials/logs.png)
 
-Open `运行记录` (`/logs`) to see console and access-layer events.
-
 ## Live stream
 
-The header shows `实时`, `连接中`, `重连中` or `未连接`, plus the filtered count. If the stream drops, already-read entries remain and the error is visible.
+The header shows **Live**, **Connecting**, **Reconnecting** or **Disconnected**, plus the filtered count. If the stream drops, entries already read stay on screen and the state changes to **Disconnected**.
 
-Levels are `TRACE`, `DEBUG`, `INFO`, `SUCCESS`, `WARN`, `ERROR`, with distinct colours. Colour is only a cue; filtering and search use text.
+Entries are coloured by level: `TRACE`, `DEBUG`, `INFO`, `SUCCESS`, `WARN`, `ERROR`. Colour is only a cue. Search and filtering use the text.
 
 ## Presets
 
-| Preset   | Content                                   |
-| -------- | ----------------------------------------- |
-| `开发`   | All levels, 2000 lines, auto-scroll, wrap |
-| `运维`   | INFO and above, 1000 lines                |
-| `精简`   | WARN/ERROR only, 500 lines                |
-| `自定义` | Shown after you change any setting        |
+| Preset      | Content                                      |
+| ----------- | -------------------------------------------- |
+| Development | All levels, 2000 lines, auto-scroll and wrap |
+| Operations  | INFO and above, 1000 lines                   |
+| Minimal     | WARN and ERROR only, 500 lines               |
+| Custom      | Shown after you change any setting           |
 
-The preset is saved as a page preference. Switching changes visible levels, line limit, auto-scroll and wrapping together.
+The preset is saved as a page preference and survives a refresh. Switching a preset changes the visible levels, line limit, auto-scroll and wrapping together.
 
 ## Level filter
 
-Level buttons are multi-select; turning all off shows nothing. Filtering only changes the view, not the server log.
+Level buttons are multi-select. With every level off, no entries are shown. Filtering changes only the view. The server keeps its log.
 
 ## Search and display options
 
-Search accepts message, module or level; `清除搜索` clears it. The toolbar toggles auto-scroll (`自动滚动已开启` / `自动滚动已暂停`), wrapping, and `显示选项`.
+Search accepts messages, modules or levels. **Clear search** removes the query. The toolbar has:
 
-Auto-scroll follows only while you are at the bottom; scrolling up does not snap you back.
+| Control        | Effect                                                       |
+| -------------- | ------------------------------------------------------------ |
+| Auto-scroll    | Toggles between **Auto-scroll on** and **Auto-scroll paused** |
+| Wrap lines     | Wraps long lines. Turn it off to scroll horizontally         |
+| Display options | Opens the server level and highlight rules                  |
+
+Auto-scroll follows only while you stay at the bottom. Scrolling up does not force you back down.
 
 ### Highlight rules
 
-Add a keyword and choose amber, rose, emerald, sky or violet. Up to 20 rules are saved; removing a rule does not remove log entries. Highlights change the background of matches only, not filtering.
+Under **Display options**, add a **Highlight keyword** and choose Amber, Rose, Emerald, Sky blue or Violet. Up to 20 rules are saved and survive a refresh. Removing a rule does not remove log entries.
+
+Highlights change the background of matches only. They do not change filtering.
 
 ## Server log level and TRACE
 
-`服务端日志级别` controls server verbosity:
+**Server log level** controls how much the server writes:
 
-- Normal levels affect the console and live stream; first-login credentials are printed only to the startup terminal.
-- File level is controlled by an environment variable, default `debug`.
-- Changing the level asks the server; on failure the old value stays and an error is shown.
+- Normal levels affect the console and live stream. First-login credentials appear only in the startup terminal.
+- The file level is set by an environment variable, default `debug`.
+- Changing the level asks the server. On failure, **Failed to update the server log level** appears and the old value stays.
 
-Selecting `TRACE` opens `开启 TRACE 日志？` with the risks. Confirming (`开启 TRACE`) shows a persistent banner: `TRACE 已开启：正在记录大量、可能未经脱敏的数据`, with `恢复 INFO`.
+Selecting `TRACE` opens **Enable TRACE logging?** with the risks. The confirm button is **Enable TRACE**. While TRACE is on, a red banner reads **TRACE is on: large amounts of data may be recorded without redaction**, with **Restore INFO** to turn it off.
 
-Do not leave TRACE on, and do not post unredacted logs publicly.
+Keep TRACE on only while investigating. Redact account, message and path data before sharing a log.
 
 ## Export and clear
 
-| Control          | Result                                                             |
-| ---------------- | ------------------------------------------------------------------ |
-| `导出当前视图`   | Exports the filtered text; disabled when empty                     |
-| `导出完整 TRACE` | Reads the server TRACE file; can be slow, reports `TRACE 导出失败` |
-| `清空视图`       | After `清空当前日志视图？`, clears only the browser view           |
+| Control              | Result                                                             |
+| -------------------- | ------------------------------------------------------------------ |
+| **Export view**      | Exports the filtered text. Disabled when there is nothing to export |
+| **Export full TRACE** | Reads the server TRACE file. It can be slow and reports **Failed to export TRACE** on error |
+| **Clear view**       | After **Clear the current log view?**, clears only the browser view. The server buffer stays |
 
-New entries continue after clearing. Export first if the log is evidence.
+New entries continue to arrive after clearing. Export first when the log is evidence.
 
 ## Save and apply
 
 | Item                                             | Saved as                   | Applies                                               |
 | ------------------------------------------------ | -------------------------- | ----------------------------------------------------- |
-| Preset, levels, search, scroll, wrap, highlights | Page preference, auto-save | Immediately; survives refresh                         |
-| Server log level                                 | Server setting             | Immediately; file level still follows the environment |
+| Preset, levels, search, scroll, wrap, highlights | Page preference, auto-save | Immediately and after a refresh                       |
+| Server log level                                 | Server setting             | Immediately. The file level still follows the environment |
 | Clear view                                       | Current browser            | Immediately, not persisted                            |
 
 ## Troubleshooting
 
-- **No entries**: check the stream state, service and network, then refresh.
-- **Too much output**: use `运维` or `精简`, or disable levels.
-- **Missing a recent event**: clear search, check the level filter, scroll to the bottom.
-- **TRACE export fails**: confirm TRACE is enabled and the file is writable.
-- **Poor colour visibility**: level text is still present; high-contrast mode is available in Appearance.
+- **No entries**: Check the stream state. If it says **Disconnected**, check the service and network, then select **Refresh**.
+- **Too much output**: Use **Operations** or **Minimal**, or turn off some levels.
+- **A recent event is missing**: Clear the search or check the level filter. If auto-scroll is paused, scroll to the bottom.
+- **TRACE export fails**: Confirm TRACE is enabled and the server can write the file.
+- **Colours are hard to see**: Level text is still present. High-contrast mode is available in Appearance.
+
+To test actions or inspect message flow, open [Debug tools](debug.md), or return to [Connection overview](overview.md) and select **Logs**.

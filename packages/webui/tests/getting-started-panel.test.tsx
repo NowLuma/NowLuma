@@ -147,10 +147,10 @@ describe('GettingStartedPanel', () => {
         state.language = 'en';
         makeReady();
         let html = render();
-        expect(html).toContain('aria-label="Connection workflow"');
+        expect(html).toContain('aria-label="Connection status"');
         expect(html).toContain('Connection ready');
         expect(html).toContain('href="/logs"');
-        expect(html).toContain('View results');
+        expect(html).toContain('Logs');
         expect(html).toContain('QQ 10001');
 
         state.errors.qqList = '读取超时 (E_READ)';
@@ -175,12 +175,12 @@ describe('GettingStartedPanel', () => {
         makeReady();
         const html = render();
         expect(html).toContain('连接已就绪');
-        expect(html).toContain('连接说明');
+        expect(html).toContain('查看连接详情');
         expect(html).toContain('href="/logs"');
         expect(html).toContain('aria-label="连接路径"');
         expect(html).toContain('当前 QQ');
 
-        for (const stage of ['QQ 会话', '机器人连接', '查看结果']) {
+        for (const stage of ['QQ 会话', '机器人连接', '运行记录']) {
             expect(html).toContain(stage);
         }
 
@@ -210,7 +210,7 @@ describe('GettingStartedPanel', () => {
         state.processList = [proc({ pid: 100 }), proc({ pid: 200 })];
         const html = render();
         expect(html).toContain('选择 QQ');
-        expect(html).not.toContain('选择内核并接入');
+        expect(html).not.toContain('接入 QQ');
 
         for (const term of ['注入', '管道', 'OneBot']) {
             expect(html).not.toContain(term);
@@ -219,12 +219,12 @@ describe('GettingStartedPanel', () => {
 
     it('shows the shared kernel entry for an available session and disables actions during work', () => {
         state.processList = [proc({ status: 'available', injected: false })];
-        expect(render()).toContain('选择内核并接入');
+        expect(render()).toContain('接入 QQ');
         state.pendingOp = 'load';
         const html = render();
         expect(html).toContain('正在处理 QQ 会话');
         expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*?处理中/);
-        expect(html).not.toContain('选择内核并接入');
+        expect(html).not.toContain('接入 QQ');
         expect(html).not.toContain('animate-spin');
     });
 
@@ -237,7 +237,7 @@ describe('GettingStartedPanel', () => {
         state.processList[0].error = '停止失败';
         expect(render()).toContain('role="alert"');
         expect(render()).toContain('停止失败');
-        expect(render()).not.toContain('选择内核并接入');
+        expect(render()).not.toContain('接入 QQ');
         state.errors.qqList = '读取失败';
         expect(render()).toContain('读取失败');
     });
@@ -245,7 +245,7 @@ describe('GettingStartedPanel', () => {
     it('does not present an unknown UIN or mismatched identity as a confirmed login', () => {
         state.processList = [proc({ uin: '0', account: null })];
         const html = render();
-        expect(html).toContain('QQ 会话身份待确认');
+        expect(html).toContain('请确认 QQ 已登录');
         expect(html).toContain('PID 100');
         expect(html).not.toContain('QQ 0');
         expect(html).not.toContain('>已登录<');
@@ -254,12 +254,12 @@ describe('GettingStartedPanel', () => {
     it('uses the guarded shared load exactly once, with no overview confirmation or fabricated cancellation success', async () => {
         state.processList = [proc({ status: 'available', injected: false })];
         const tree = host.render(() => GettingStartedPanel());
-        (action(tree, '选择内核并接入').props.onClick as () => void)();
+        (action(tree, '接入 QQ').props.onClick as () => void)();
         expect(state.load).toHaveBeenCalledExactlyOnceWith(100);
         await Promise.resolve();
         const unchanged = host.render(() => GettingStartedPanel());
         expect(
-            elements(unchanged).find((element) => element.props['aria-label'] === '连接工作流')
+            elements(unchanged).find((element) => element.props['aria-label'] === '连接状态')
                 ?.props['data-ready'],
         ).toBe(false);
         const source = readFileSync(
@@ -273,7 +273,7 @@ describe('GettingStartedPanel', () => {
 
     it('keeps an open connection explanation localized without losing its snapshot', () => {
         makeReady();
-        (action(host.render(GettingStartedPanel), '连接说明').props.onClick as () => void)();
+        (action(host.render(GettingStartedPanel), '查看连接详情').props.onClick as () => void)();
         state.language = 'en';
         const dialog = elements(host.render(GettingStartedPanel)).find(
             (item) => item.props.open === true,

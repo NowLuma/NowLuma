@@ -118,8 +118,8 @@ export function MessageComposer({ accounts }: { accounts: QQInfo[] }) {
         if (forward && !segs.every((s) => s.k === 'node')) {
             setResult({
                 error: t(
-                    '合并转发消息只能由转发节点组成 — 请移除非节点段,或把它们放进某个转发节点内',
-                    'A merged forward can contain only forward nodes. Remove the other segments or move them inside a forward node.',
+                    '合并转发由转发节点组成。请把其他内容移进一个转发节点，或将其移除。',
+                    'A merged forward is made of forward nodes. Move other segments inside a forward node, or remove them.',
                 ),
             });
             return;

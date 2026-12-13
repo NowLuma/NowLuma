@@ -89,7 +89,10 @@ export function GlobalConfigPanel() {
                               title: feedback.title,
                               successTitle: feedback.successTitle,
                               successDetail: dropped
-                                  ? t('已保存，无效项已忽略', 'Saved; invalid entries ignored')
+                                  ? t(
+                                        '已保存，无效条目已忽略',
+                                        'Saved. Invalid entries were ignored.',
+                                    )
                                   : t('配置已同步', 'Configuration synced'),
                               errorTitle: t(
                                   '全局配置更新失败',
@@ -107,7 +110,7 @@ export function GlobalConfigPanel() {
                     flash(
                         'ok',
                         dropped
-                            ? t('已保存（无效项已忽略）', 'Saved (invalid entries ignored)')
+                            ? t('已保存，无效条目已忽略', 'Saved. Invalid entries were ignored.')
                             : t('已保存', 'Saved'),
                     );
                 })
@@ -175,8 +178,8 @@ export function GlobalConfigPanel() {
                     title={t('rkey 回退', 'rkey fallback')}
                     icon={KeyRound}
                     description={t(
-                        '内核无法取得 rkey 时，按顺序请求回退服务。留空关闭。',
-                        'When the kernel cannot obtain an rkey, fallback services are requested in order. Leave empty to disable.',
+                        '内核取不到 rkey 时，会按顺序请求回退服务。留空则关闭。',
+                        'When the kernel cannot obtain an rkey, fallback services are requested in order. Leave this empty to disable them.',
                     )}
                 >
                     <div className="flex min-w-0 flex-col gap-3 py-3">
@@ -261,8 +264,8 @@ export function GlobalConfigPanel() {
                             </summary>
                             <p className="max-w-prose leading-relaxed">
                                 {t(
-                                    '建议使用自建服务，仅支持 HTTP(S)。端点需返回',
-                                    'A self-hosted service is recommended; only HTTP(S) is supported. The endpoint must return',
+                                    '建议使用自建服务，地址需使用 HTTP(S)。服务需返回',
+                                    'A self-hosted service is recommended, and the address must use HTTP(S). The service must return',
                                 )}{' '}
                                 <code className="break-all font-mono">
                                     {'{ group_rkey, private_rkey, expired_time }'}
@@ -301,8 +304,8 @@ export function GlobalConfigPanel() {
                         </summary>
                         <p className="max-w-prose leading-relaxed">
                             {t(
-                                '小视频使用单连接。多路上传取决于网络和服务器，拥塞时会降低并发。',
-                                'Small videos use a single connection. Multi-connection uploads depend on the network and server; concurrency drops under congestion.',
+                                '小视频使用单连接。多路上传受网络和服务器影响，拥塞时会降低并发。',
+                                'Small videos use a single connection. Multi-connection uploads depend on the network and server. Concurrency drops under congestion.',
                             )}
                         </p>
                     </details>
